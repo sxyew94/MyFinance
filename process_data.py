@@ -7,7 +7,7 @@ os.makedirs('data/processed', exist_ok=True)
 os.makedirs('figures', exist_ok=True)
 
 # 1. Load latest Excel file
-latest_file = sorted(glob.glob('data/raw/STOCK_P&L_*.xlsx'))[-1]
+latest_file = sorted(glob.glob('STOCK_P&L_*.xlsx'))[-1]
 tiger_df = pd.read_excel(latest_file, sheet_name=0)
 tiger_df.columns = tiger_df.columns.str.strip().str.lower()
 
