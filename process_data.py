@@ -1,61 +1,55 @@
 import glob
+import io
 import os
-import pandas as pd
+import re
 import numpy as np
+import pandas as pd
 import yfinance as yf
 
-# Load tiger file
-files = [
-    f for f in glob.glob("STOCK_P&L_*")
-    if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
-]
-if not files:
-    raise FileNotFoundError("No file starting with 'STOCK_P&L_' found in the main folder.")
 
-latest_file = sorted(files)[-1]
-print(f"Loading: {latest_file}")
-
-if latest_file.lower().endswith(".csv"):
-    tiger_df = pd.read_csv(latest_file, encoding="utf-8-sig")
-else:
-    tiger_df = pd.read_excel(latest_file, sheet_name=0, engine="openpyxl")
-
-# Load moomoo file
-files = [
-    f for f in glob.glob("History-Margin*")
-    if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
-]
-if not files:
-    raise FileNotFoundError("No file starting with 'STOCK_P&L_' found in the main folder.")
-
-latest_file = sorted(files)[-1]
-print(f"Loading: {latest_file}")
-
-if latest_file.lower().endswith(".csv"):
-    moomoo_df = pd.read_csv(latest_file, encoding="utf-8-sig")
-else:
-    moomoo_df = pd.read_excel(latest_file, sheet_name=0, engine="openpyxl")
-
-#Load IB files
 def natural_key(path: str):
     return [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", os.path.basename(path))]
 
-files = sorted(
+
+def load_latest_file(prefix: str, sheet_name: str | int | None = 0) -> pd.DataFrame:
+    files = sorted(
+        (
+            f for f in glob.glob(f"{prefix}*")
+            if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
+        ),
+        key=natural_key,
+    )
+    if not files:
+        raise FileNotFoundError(f"No file starting with '{prefix}' found in the main folder.")
+
+    latest_file = files[-1]
+    print(f"Loading ({prefix}): {latest_file}")
+
+    if latest_file.lower().endswith(".csv"):
+        return pd.read_csv(latest_file, encoding="utf-8-sig")
+    return pd.read_excel(latest_file, sheet_name=sheet_name, engine="openpyxl")
+
+
+# 1. Load Tiger & Moomoo files
+tiger_df = load_latest_file("STOCK_P&L_")
+moomoo_df = load_latest_file("History-Margin")
+
+# 2. Load IBKR files (PL*)
+ib_files = sorted(
     (
         f for f in glob.glob("PL*")
         if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
     ),
     key=natural_key,
 )
-
-if not files:
+if not ib_files:
     raise FileNotFoundError("No files starting with 'PL' found in the main folder.")
 
 tables_by_index = {}
 
-for file_path in files:
+for file_path in ib_files:
     file_name = os.path.basename(file_path)
-    print(f"Processing: {file_name}")
+    print(f"Processing IBKR: {file_name}")
 
     raw_texts = []
     if file_path.lower().endswith(".csv"):
@@ -96,6 +90,7 @@ combined_tables = {
     for idx, df_list in tables_by_index.items()
 }
 
+
 def basic_clean(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
@@ -105,9 +100,27 @@ def basic_clean(df: pd.DataFrame) -> pd.DataFrame:
     data_cols = [c for c in df.columns if c != "SourceFile"]
     return df.drop_duplicates(subset=data_cols).reset_index(drop=True)
 
+
 balance_df = basic_clean(combined_tables.get("Table_1", pd.DataFrame()).copy())
 trading_df = basic_clean(combined_tables.get("Table_2", pd.DataFrame()).copy())
 div_df = basic_clean(combined_tables.get("Table_3", pd.DataFrame()).copy())
+
+# 3. Export all 5 DataFrames to data/processed/ so you can inspect them on GitHub
+os.makedirs("data/processed", exist_ok=True)
+outputs = {
+    "tiger": tiger_df,
+    "moomoo": moomoo_df,
+    "ib_balance": balance_df,
+    "ib_trading": trading_df,
+    "ib_dividends": div_df,
+}
+
+for name, df in outputs.items():
+    df.to_csv(f"data/processed/{name}.csv", index=False)
+    print(f"\n=== {name} ({df.shape}) ===")
+    print("Columns:", list(df.columns))
+    print(df.head(3))
+
 
 tiger_df.columns = tiger_df.columns.str.lower()
 # extract stock
