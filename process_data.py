@@ -20,10 +20,6 @@ if latest_file.lower().endswith(".csv"):
 else:
     tiger_df = pd.read_excel(latest_file, sheet_name=0, engine="openpyxl")
 
-tiger_df.columns = tiger_df.columns.str.lower()
-# extract stock
-tiger_df["stock"] = tiger_df["symbol"].str.extract(r"^([^\d]*)")
-
 # Load moomoo file
 files = [
     f for f in glob.glob("History-Margin*")
@@ -39,7 +35,84 @@ if latest_file.lower().endswith(".csv"):
     moomoo_df = pd.read_csv(latest_file, encoding="utf-8-sig")
 else:
     moomoo_df = pd.read_excel(latest_file, sheet_name=0, engine="openpyxl")
-    
+
+#Load IB files
+def natural_key(path: str):
+    return [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", os.path.basename(path))]
+
+files = sorted(
+    (
+        f for f in glob.glob("PL*")
+        if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
+    ),
+    key=natural_key,
+)
+
+if not files:
+    raise FileNotFoundError("No files starting with 'PL' found in the main folder.")
+
+tables_by_index = {}
+
+for file_path in files:
+    file_name = os.path.basename(file_path)
+    print(f"Processing: {file_name}")
+
+    raw_texts = []
+    if file_path.lower().endswith(".csv"):
+        with open(file_path, "r", encoding="utf-8-sig", errors="ignore") as f:
+            raw_texts.append(f.read())
+    elif file_path.lower().endswith((".xlsx", ".xls", ".xlsm")):
+        sheets = pd.read_excel(file_path, sheet_name=None, header=None, engine="openpyxl")
+        for sheet_df in sheets.values():
+            raw_texts.append(sheet_df.to_csv(index=False, header=False))
+    else:
+        continue
+
+    for text in raw_texts:
+        lines = text.splitlines(keepends=True)
+        header_indices = [
+            idx for idx, line in enumerate(lines)
+            if line.split(",")[0].strip().replace('"', "") == "CurrencyPrimary"
+        ]
+
+        if not header_indices:
+            print(f"  --> No 'CurrencyPrimary' header found in {file_name}. Skipping.")
+            continue
+
+        for i, start_idx in enumerate(header_indices):
+            end_idx = header_indices[i + 1] if i + 1 < len(header_indices) else len(lines)
+            table_chunk = "".join(lines[start_idx:end_idx])
+
+            try:
+                df = pd.read_csv(io.StringIO(table_chunk)).dropna(how="all")
+                df["SourceFile"] = file_name
+                tables_by_index.setdefault(i, []).append(df)
+                print(f"  --> Table {i + 1} extracted (Shape: {df.shape})")
+            except Exception as e:
+                print(f"  --> Error parsing Table {i + 1}: {e}")
+
+combined_tables = {
+    f"Table_{idx + 1}": pd.concat(df_list, ignore_index=True)
+    for idx, df_list in tables_by_index.items()
+}
+
+def basic_clean(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df
+    first_col = df.columns[0]
+    df = df[df[first_col].notna()]
+    df = df[~df[first_col].astype(str).isin([first_col, "Total"])]
+    data_cols = [c for c in df.columns if c != "SourceFile"]
+    return df.drop_duplicates(subset=data_cols).reset_index(drop=True)
+
+balance_df = basic_clean(combined_tables.get("Table_1", pd.DataFrame()).copy())
+trading_df = basic_clean(combined_tables.get("Table_2", pd.DataFrame()).copy())
+div_df = basic_clean(combined_tables.get("Table_3", pd.DataFrame()).copy())
+
+tiger_df.columns = tiger_df.columns.str.lower()
+# extract stock
+tiger_df["stock"] = tiger_df["symbol"].str.extract(r"^([^\d]*)")
+
 # extract expiration date
 tiger_df["expiration_date"] = tiger_df["symbol"].str.extract(r"(\d{8})")
 tiger_df["expiration_date"] = pd.to_datetime(tiger_df["expiration_date"], format="%Y%m%d")
