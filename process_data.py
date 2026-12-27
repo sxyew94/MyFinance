@@ -1,10 +1,44 @@
 import glob
 import io
+import json
 import os
 import re
+import gspread
 import numpy as np
 import pandas as pd
 import yfinance as yf
+from google.oauth2.service_account import Credentials
+
+# ==========================================
+# 1. Authenticate & Load Google Sheet
+# ==========================================
+SCOPES = ["https://googleapis.com"]
+SHEET_ID = "17B8So56dDcPufRE9P7P5uqAkh13Ts0qsFB2DQJo9qUo"
+
+try:
+    from google.colab import auth
+    from google.auth import default
+    auth.authenticate_user()
+    creds, _ = default()
+except ImportError:
+    gcp_key_path = os.getenv("GCP_KEY_PATH", "gcp_key.json")
+    gcp_sa_key_json = os.getenv("GCP_SA_KEY")
+
+    if os.path.exists(gcp_key_path):
+        creds = Credentials.from_service_account_file(gcp_key_path, scopes=SCOPES)
+    elif gcp_sa_key_json:
+        creds = Credentials.from_service_account_info(json.loads(gcp_sa_key_json), scopes=SCOPES)
+    else:
+        raise FileNotFoundError("Set GCP_SA_KEY in GitHub Secrets or place gcp_key.json locally.")
+
+gc = gspread.authorize(creds)
+spreadsheet = gc.open_by_key(SHEET_ID)
+worksheet = spreadsheet.worksheet("investment")
+
+raw_rows = worksheet.get_all_values()
+investment_summary = pd.DataFrame(raw_rows[1:], columns=raw_rows[0])
+print(f"Loaded Google Sheet 'investment' (Shape: {investment_summary.shape})")
+print(investment_summary.head())
 
 
 def natural_key(path: str):
