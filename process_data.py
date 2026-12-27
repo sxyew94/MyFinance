@@ -14,7 +14,6 @@ from google.oauth2.service_account import Credentials
 # ==========================================
 SCOPES = ["https://googleapis.com"]
 SHEET_ID = "17B8So56dDcPufRE9P7P5uqAkh13Ts0qsFB2DQJo9qUo"
-
 gcp_key_path = os.getenv("GCP_KEY_PATH", "gcp_key.json")
 gcp_sa_key_json = os.getenv("GC_SA_KEYS")
 
