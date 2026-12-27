@@ -32,9 +32,9 @@ jobs:
       - name: Install dependencies
         run: pip install pandas openpyxl yfinance gspread google-auth
 
-      - name: Process Stock P&L & Google Sheet data
+      - name: Process Stock P&L data
         env:
-          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GC_SA_KEYS: ${{ secrets.GC_SA_KEYS }}
         run: python process_data.py
 
       - name: Commit processed CSVs
