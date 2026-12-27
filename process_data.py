@@ -60,7 +60,186 @@ def load_latest_file(keyword: str, sheet_name: str | int | None = 0) -> pd.DataF
     if latest_file.lower().endswith(".csv"):
         return pd.read_csv(latest_file, encoding="utf-8-sig")
     return pd.read_excel(latest_file, sheet_name=sheet_name, engine="openpyxl")
-    
+
+# ==========================================
+# 2. Load CPF Files
+# ==========================================
+import glob
+import os
+import re
+import pandas as pd
+import pdfplumber
+
+# 1. Find all PDF files in the main folder (case-insensitive)
+pdf_files = sorted(
+    f for f in glob.glob("*")
+    if os.path.isfile(f) and f.lower().endswith(".pdf")
+)
+print(f"Found {len(pdf_files)} PDF file(s) in the main folder.")
+
+def parse_year_from_filename(name_str: str) -> str:
+    year_match = re.search(r"\b(20\d{2})\b", name_str)
+    return year_match.group(1) if year_match else "2026"
+
+parsed_records = []
+
+# 2. Parse raw text lines line-by-line
+for file_path in pdf_files:
+    file_name = os.path.basename(file_path)
+    file_year = parse_year_from_filename(file_name)
+    scanning_started = False
+
+    with pdfplumber.open(file_path) as pdf:
+        for page_idx, page in enumerate(pdf.pages, start=1):
+            text_content = page.extract_text() or ""
+            lines = text_content.split("\n")
+
+            for line in lines:
+                line_clean = line.strip()
+
+                if "cpf transactions" in line_clean.lower() or "transaction history" in line_clean.lower():
+                    scanning_started = True
+                    continue
+
+                if scanning_started:
+                    match_txn = re.search(r"^(\d{2}\s+[A-Za-z]{3}(?:\s+\d{4})?)\s+([A-Z]{3})\b(.*)", line_clean)
+
+                    if match_txn:
+                        raw_date = match_txn.group(1).strip()
+                        code = match_txn.group(2).strip()
+                        rest_of_line = match_txn.group(3).strip()
+
+                        if not re.search(r"\b20\d{2}\b", raw_date):
+                            raw_date = f"{raw_date} {file_year}"
+
+                        money_vals = [
+                            val.replace("$", "").replace(",", "")
+                            for val in re.findall(r"(-?\$?-?\d[\d,]*\.\d{2})", rest_of_line)
+                        ]
+
+                        oa, sa, ma = "0.00", "0.00", "0.00"
+
+                        if len(money_vals) >= 3:
+                            oa, sa, ma = money_vals[0], money_vals[1], money_vals[2]
+                        elif len(money_vals) == 1:
+                            val = money_vals[0]
+                            if code in ["MSL", "PMI", "HSE"]:
+                                ma = val
+                            elif code in ["INV", "RFD", "DPS", "INT"]:
+                                if "medisave" in rest_of_line.lower():
+                                    ma = val
+                                elif "special" in rest_of_line.lower():
+                                    sa = val
+                                else:
+                                    oa = val
+                            else:
+                                oa = val
+                        elif len(money_vals) == 2:
+                            oa, sa = money_vals[0], money_vals[1]
+
+                        parsed_records.append([raw_date, code, oa, sa, ma])
+
+# 3. Create DataFrame, sort chronologically, and save to data/processed/
+if parsed_records:
+    cpf_df = pd.DataFrame(parsed_records, columns=["Date", "Code", "OA", "SA", "MA"])
+
+    cpf_df["_sort_key"] = pd.to_datetime(cpf_df["Date"], format="%d %b %Y", errors="coerce")
+    cpf_df = cpf_df.sort_values(by="_sort_key", ascending=True).reset_index(drop=True)
+
+    # Keep only the earliest BAL row in history
+    is_global_bal = cpf_df["Code"] == "BAL"
+    cpf_df = cpf_df[~(is_global_bal & (is_global_bal.cumsum() > 1))].reset_index(drop=True)
+
+    # Convert to numeric and compute running OA, SA, MA, and Total CPF balances
+    for col in ["OA", "SA", "MA"]:
+        cpf_df[col] = pd.to_numeric(cpf_df[col], errors="coerce").fillna(0.0)
+
+    cpf_df["OA_Balance"] = cpf_df["OA"].cumsum()
+    cpf_df["SA_Balance"] = cpf_df["SA"].cumsum()
+    cpf_df["MA_Balance"] = cpf_df["MA"].cumsum()
+    cpf_df["Total_CPF"] = cpf_df[["OA_Balance", "SA_Balance", "MA_Balance"]].sum(axis=1)
+
+    cpf_df = cpf_df.drop(columns=["_sort_key"])
+
+    os.makedirs("data/processed", exist_ok=True)
+    output_csv_path = "data/processed/parsed_cpf_transactions.csv"
+    cpf_df.to_csv(output_csv_path, index=False)
+    print(f"Saved {output_csv_path} ({cpf_df.shape})")
+    print(cpf_df.tail())
+else:
+    print("No CPF transaction rows were captured from the PDFs in the main folder.")
+melted_cpf_df = combined_df.melt(
+    id_vars=['Date', 'Code'],
+    value_vars=['OA', 'SA', 'MA'],
+    var_name='Account_Type',
+    value_name='Amount'
+)
+# 1. Clean and convert the 'Amount' column to numeric floats
+melted_cpf_df["Amount"] = pd.to_numeric(
+    melted_cpf_df["Amount"].astype(str).str.replace(r'[^\d\.-]', '', regex=True),
+    errors='coerce'
+).fillna(0.0)
+
+# 2. Convert the 'Date' column to true datetime objects and normalize to the first of each month
+melted_cpf_df["Month_Year"] = pd.to_datetime(melted_cpf_df["Date"], format='mixed', errors='coerce').dt.to_period('M').dt.to_timestamp()
+
+# 3. Group by Month_Year, Code, and Account_Type, then sum the Amount
+summary_df = melted_cpf_df.groupby(
+    ["Month_Year", "Code", "Account_Type"],
+    as_index=False
+)["Amount"].sum()
+
+# 4. Format Month_Year back to a standard string date format (e.g., YYYY-MM-DD or YYYY-MM)
+summary_df["Month_Year"] = summary_df["Month_Year"].dt.strftime('%Y-%m-%d')
+
+# 5. Sort chronologically and reset index
+summary_df = summary_df.sort_values(by=["Month_Year", "Code", "Account_Type"]).reset_index(drop=True)
+
+# 1. Ensure we am working on a clean copy of the INV rows from your melted dataframe
+inv_rows_df = melted_cpf_df[melted_cpf_df["Code"].str.strip() == "INV"].copy()
+
+# 2. Clean and convert the 'Amount' column to numeric floats for mathematical operations
+inv_rows_df["Amount"] = pd.to_numeric(
+    inv_rows_df["Amount"].astype(str).str.replace(r'[^\d\.-]', '', regex=True),
+    errors='coerce'
+).fillna(0.0)
+
+# Multiply the amount by -1 first
+inv_rows_df["Amount"] = inv_rows_df["Amount"] * -1
+
+# 3. Clean up any stray parenthetical artifacts in Month_Year strings
+inv_rows_df["Month_Year"] = inv_rows_df["Month_Year"].astype(str).str.replace(r'[^\d\.-]', '', regex=True)
+
+# Parse clean strings into true Datetime metrics and arrange chronologically (oldest to newest)
+inv_rows_df["Month_Year"] = pd.to_datetime(inv_rows_df["Month_Year"], errors='coerce')
+inv_rows_df = inv_rows_df.sort_values(by="Month_Year", ascending=True).reset_index(drop=True)
+
+# 4. Calculate the cumulative running total column (remains numeric float)
+inv_rows_df["Cumulative_Amount"] = inv_rows_df["Amount"].cumsum()
+
+# Format Date column back to display cleanly as YYYY-MM-DD
+inv_rows_df["Month_Year"] = inv_rows_df["Month_Year"].dt.strftime('%Y-%m-%d')
+
+# Ensure 'Amount' is numeric
+melted_cpf_df['Amount'] = pd.to_numeric(melted_cpf_df['Amount'], errors='coerce').fillna(0)
+
+# Ensure 'Month_Year' is datetime and sort chronologically
+melted_cpf_df['Month_Year'] = pd.to_datetime(melted_cpf_df['Month_Year'])
+melted_cpf_df = melted_cpf_df.sort_values('Month_Year')
+
+# Group by Month_Year and Account_Type without pivoting wide
+grouped_monthly = (
+    melted_cpf_df.groupby(['Month_Year', 'Account_Type'], as_index=False)['Amount']
+    .sum()
+)
+
+# Calculate cumulative sum month-over-month independently for each Account_Type
+grouped_monthly['Cumulative_Amount'] = grouped_monthly.groupby('Account_Type')['Amount'].cumsum()
+
+# Convert Month_Year back to standard date format for BigQuery
+grouped_monthly['Month_Year'] = grouped_monthly['Month_Year'].dt.date
+# Preview the wide cumulative table
+
 # ==========================================
 # 2. Load Investment Files
 # ==========================================
