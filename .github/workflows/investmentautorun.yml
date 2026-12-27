@@ -1,4 +1,4 @@
-name: Process Stock P&L
+name: Process Stock P&L & CPF
 
 on:
   push:
@@ -7,7 +7,10 @@ on:
       - "PL*"
       - "*STOCK_P&L_*"
       - "*History-Margin*"
+      - "*.pdf"
+      - "*.PDF"
       - "process_data.py"
+      - "process_cpf.py"
       - ".github/workflows/investmentautorun.yml"
   workflow_dispatch:
   schedule:
@@ -16,6 +19,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: process-stock-pnl
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -30,17 +37,23 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install pandas openpyxl yfinance gspread google-auth requests
+        run: pip install pandas openpyxl yfinance gspread google-auth requests pdfplumber
 
       - name: Process Stock P&L & Google Sheet data
         env:
           GC_SA_KEYS: ${{ secrets.GC_SA_KEYS }}
         run: python process_data.py
 
+      - name: Process CPF PDF statements
+        run: python process_cpf.py
+
       - name: Commit processed CSVs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add data/processed/
-          git diff --quiet && git diff --staged --quiet || git commit -m "Update processed P&L and Google Sheet data"
-          git push
+          if ! git diff --staged --quiet; then
+            git commit -m "Update processed P&L, Google Sheet, and CPF data"
+            git pull --rebase origin main
+            git push
+          fi
