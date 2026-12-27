@@ -11,20 +11,23 @@ def natural_key(path: str):
     return [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", os.path.basename(path))]
 
 
-def load_latest_file(prefix: str, sheet_name: str | int | None = 0) -> pd.DataFrame:
+def load_latest_file(keyword: str, sheet_name: str | int | None = 0) -> pd.DataFrame:
     files = sorted(
         (
-            f for f in glob.glob(f"{prefix}*")
+            f for f in glob.glob(f"*{keyword}*")
             if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
         ),
         key=natural_key,
     )
     if not files:
-        raise FileNotFoundError(f"No file starting with '{prefix}' found in the main folder.")
+        raise FileNotFoundError(f"No file containing '{keyword}' found in the main folder.")
 
     latest_file = files[-1]
-    print(f"Loading ({prefix}): {latest_file}")
+    print(f"Loading ({keyword}): {latest_file}")
 
+    if latest_file.lower().endswith(".csv"):
+        return pd.read_csv(latest_file, encoding="utf-8-sig")
+    return pd.read_excel(latest_file, sheet_name=sheet_name, engine="openpyxl")
     if latest_file.lower().endswith(".csv"):
         return pd.read_csv(latest_file, encoding="utf-8-sig")
     return pd.read_excel(latest_file, sheet_name=sheet_name, engine="openpyxl")
