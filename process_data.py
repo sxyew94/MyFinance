@@ -69,7 +69,7 @@ def load_latest_file(keyword: str, sheet_name: str | int | None = 0) -> pd.DataF
 
 # 1. Load Tiger & Moomoo files
 tiger_df = load_latest_file("STOCK_P&L_")
-moomoo_df = load_latest_file("History-Margin")
+moomoo_df = load_latest_file("History-Margin"0
 
 # 2. Load IBKR files (PL*)
 ib_files = sorted(
