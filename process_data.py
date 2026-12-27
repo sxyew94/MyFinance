@@ -17,4 +17,4 @@ if latest_file.lower().endswith(".csv"):
 else:
     df = pd.read_excel(latest_file, sheet_name=0, engine="openpyxl")
 
-df.head()
+print(df.head())
