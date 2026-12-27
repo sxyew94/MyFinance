@@ -695,7 +695,7 @@ combined_summary['Cumulative_R_total'] = (1 + (combined_summary['Total_Return(%)
 # 1. Clean up existing columns and sort cleanly ONCE
 if 'S&P' in combined_summary.columns:
     combined_summary = combined_summary.drop(columns=['S&P'])
-combined_summary['month_year'] = pd.to_datetime(combined_summary['month_year'])
+combined_summary['month_year'] = pd.to_datetime(combined_summary['month_year']).astype('datetime64[ns]')
 combined_summary = combined_summary.sort_values('month_year')
 
 # 2. Extract accurate date ranges
@@ -709,7 +709,7 @@ if isinstance(sp500_data.columns, pd.MultiIndex):
     sp500_data.columns = sp500_data.columns.get_level_values(0)
 
 sp500_data.rename(columns={'Date': 'month_year', 'Close': 'S&P'}, inplace=True)
-sp500_data['month_year'] = pd.to_datetime(sp500_data['month_year'])
+sp500_data['month_year'] = pd.to_datetime(sp500_data['month_year']).astype('datetime64[ns]')
 sp500_data = sp500_data.sort_values('month_year')
 
 # 🔥 FIX: Calculate S&P Returns on the isolated index data BEFORE merging.
@@ -723,7 +723,7 @@ url = "https://api.alternative.me/fng/?limit=0"
 response = requests.get(url).json()
 
 fg_df = pd.DataFrame(response['data'])
-fg_df['month_year'] = pd.to_datetime(fg_df['timestamp'].astype(int), unit='s')
+fg_df['month_year'] = pd.to_datetime(fg_df['timestamp'].astype(int), unit='s').astype('datetime64[ns]')
 fg_df['Fear_and_Greed_Index'] = fg_df['value'].astype(float)
 fg_df = fg_df.sort_values('month_year').reset_index(drop=True)
 
