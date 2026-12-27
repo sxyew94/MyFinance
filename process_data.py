@@ -2,6 +2,7 @@ import glob
 import os
 import pandas as pd
 import numpy as np
+import yfinance as yf
 
 # Load tiger file
 files = [
