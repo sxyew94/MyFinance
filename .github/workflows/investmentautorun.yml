@@ -3,7 +3,19 @@ name: Process Stock P&L
 on:
   push:
     branches: [main]
+    paths:
+      - "PL*"
+      - "*STOCK_P&L_*"
+      - "*History-Margin*"
+      - "process_data.py"
+      - ".github/workflows/investmentautorun.yml"
   workflow_dispatch:
+  schedule:
+    # Runs at 00:00 UTC (8:00 AM SGT) Mon-Fri
+    - cron: "0 0 * * 1-5"
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -18,7 +30,17 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install pandas openpyxl yfinance
+        run: pip install pandas openpyxl yfinance gspread google-auth
 
-      - name: Process Stock P&L data
+      - name: Process Stock P&L & Google Sheet data
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
         run: python process_data.py
+
+      - name: Commit processed CSVs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add data/processed/
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update processed P&L and Google Sheet data"
+          git push
