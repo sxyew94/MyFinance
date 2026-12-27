@@ -882,4 +882,12 @@ combined_df = pd.concat([combined_df, crypto_formatted], ignore_index=True)
 
 combined_df['option_type'] = combined_df['option_type'].map({'PUT': 'P', 'CALL': 'C'})
 combined_df = combined_df.drop(columns=['fx_rate', 'total', 'order_amount'])
-print(combined_df.head())
+
+os.makedirs("data/processed", exist_ok=True)
+
+investment_summary.to_csv("data/processed/investment_summary.csv", index=False)
+combined_summary.to_csv("data/processed/combined_summary.csv", index=False)
+combined_df.to_csv("data/processed/combined_df.csv", index=False)
+
+print("Saved investment_summary.csv, combined_summary.csv, and combined_df.csv to data/processed/")
+
