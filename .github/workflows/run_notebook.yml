@@ -11,7 +11,7 @@ on:
       - ".github/workflows/investmentautorun.yml"
   workflow_dispatch:
   schedule:
-    # Runs at 00:00 UTC (8:00 AM SGT) Mon-Fri
+    # Runs at 00:00 UTC (8:00 AM SGT) Mon-Fri after US market close
     - cron: "0 0 * * 1-5"
 
 permissions:
@@ -30,9 +30,9 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install pandas openpyxl yfinance gspread google-auth
+        run: pip install pandas openpyxl yfinance gspread google-auth requests
 
-      - name: Process Stock P&L data
+      - name: Process Stock P&L & Google Sheet data
         env:
           GC_SA_KEYS: ${{ secrets.GC_SA_KEYS }}
         run: python process_data.py
