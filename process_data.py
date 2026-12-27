@@ -1,6 +1,7 @@
 import glob
 import os
 import pandas as pd
+import numpy as np
 
 files = [
     f for f in glob.glob("STOCK_P&L_*")
