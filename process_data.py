@@ -1,91 +1,53 @@
-import os
 import glob
-import numpy as np
+import os
 import pandas as pd
+import streamlit as st
 
-os.makedirs('data/processed', exist_ok=True)
-os.makedirs('figures', exist_ok=True)
+st.set_page_config(page_title="Stock P&L Viewer", layout="wide")
 
-# 1. Load latest Excel file
-latest_file = sorted(glob.glob('STOCK_P&L_*.xlsx'))[-1]
-tiger_df = pd.read_excel(latest_file, sheet_name=0)
-tiger_df.columns = tiger_df.columns.str.strip().str.lower()
 
-# 2. Extract stock ticker (strip trailing spaces)
-tiger_df["stock"] = tiger_df["symbol"].str.extract(r"^([^\d]*)")[0].str.strip()
+@st.cache_data
+def load_all_sheets() -> tuple[str, dict[str, pd.DataFrame]]:
+    files = [
+        f for f in glob.glob("STOCK_P&L_*")
+        if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
+    ]
+    if not files:
+        raise FileNotFoundError("No file starting with 'STOCK_P&L_' found in the main folder.")
 
-# 3. Extract expiration date (for options)
-tiger_df["expiration_date"] = pd.to_datetime(
-    tiger_df["symbol"].str.extract(r"(\d{8})")[0], 
-    format="%Y%m%d", 
-    errors="coerce"
-).dt.strftime("%d %b %y")
+    latest_file = sorted(files)[-1]
 
-# 4. Calculate fill time using Singapore timezone
-today = pd.Timestamp.now(tz="Asia/Singapore").tz_localize(None)
-tiger_df["fill time"] = (today - pd.to_timedelta(tiger_df["position days"], unit="D")).dt.strftime("%d %b %y")
+    if latest_file.lower().endswith(".csv"):
+        return latest_file, {"Data": pd.read_csv(latest_file, encoding="utf-8-sig")}
 
-# 5. Extract option type and strike price (only when security type == 'OPT')
-is_opt = tiger_df["security type"] == "OPT"
-extracted_type = tiger_df["symbol"].str.extract(r"\b(PUT|CALL)\b")[0]
-tiger_df["option type"] = np.where(is_opt, extracted_type, None)
+    # sheet_name=None loads all Excel tabs as {sheet_name: DataFrame}
+    sheets = pd.read_excel(latest_file, sheet_name=None, engine="openpyxl")
+    return latest_file, sheets
 
-raw_strike = tiger_df["symbol"].str.split().str[-1]
-tiger_df["strike price"] = pd.to_numeric(np.where(is_opt, raw_strike, np.nan), errors="coerce")
 
-# 6. Rename columns
-tiger_df.rename(columns={'market': 'markets'}, inplace=True)
+st.title("Stock P&L Data Explorer")
 
-# ==========================================
-# 7. BUILD TIGER OPTIONS DATAFRAME
-# ==========================================
-tiger_option_df = tiger_df[tiger_df["security type"] == "OPT"].copy()
+try:
+    filename, sheets = load_all_sheets()
+    st.caption(f"Loaded file: **{filename}** ({len(sheets)} tab{'s' if len(sheets) != 1 else ''})")
 
-tiger_option_df['pl'] = np.where(
-    tiger_option_df['unrealized p&l'] == 0, 
-    tiger_option_df['realized p&l'], 
-    tiger_option_df['unrealized p&l']
-)
+    tabs = st.tabs(list(sheets.keys()))
 
-tiger_option_df.rename(columns={
-    'security type': 'security_type',
-    'transactions': 'order qty'
-}, inplace=True)
+    for tab, (sheet_name, df) in zip(tabs, sheets.items()):
+        with tab:
+            col1, col2 = st.columns(2)
+            col1.metric("Rows", df.shape[0])
+            col2.metric("Columns", df.shape[1])
 
-tiger_option_df = tiger_option_df.drop(columns=[
-    'symbol', 'name', 'currency', 'total p&l', 'dividends',
-    'position days', 'unrealized p&l', 'realized p&l'
-])
+            st.dataframe(df, use_container_width=True, height=500)
 
-# ==========================================
-# 8. BUILD TIGER STOCK & DIVIDEND DATAFRAME
-# ==========================================
-tiger_stock_df = tiger_df[tiger_df["security type"] == "STK"].copy()
+            with st.expander("Column Types & Missing Values"):
+                summary = pd.DataFrame({
+                    "dtype": df.dtypes.astype(str),
+                    "non_null": df.notna().sum(),
+                    "nulls": df.isna().sum(),
+                })
+                st.dataframe(summary, use_container_width=True)
 
-# Duplicate rows with dividends > 0 as separate DIV entries
-div_rows = tiger_stock_df[tiger_stock_df["dividends"] > 0].copy()
-div_rows["realized p&l"] = div_rows["dividends"]
-div_rows["unrealized p&l"] = 0
-div_rows["security type"] = "DIV"
-
-tiger_stock_df = pd.concat([tiger_stock_df, div_rows], ignore_index=True)
-
-tiger_stock_df = tiger_stock_df.drop(columns=[
-    'symbol', 'name', 'currency', 'total p&l',
-    'position days', 'transactions', 'expiration_date',
-    'fill time', 'option type', 'strike price', 'dividends'
-])
-
-tiger_stock_df.rename(columns={'security type': 'security_type'}, inplace=True)
-
-# ==========================================
-# 9. SAVE & PRINT FOR VERIFICATION
-# ==========================================
-print("--- TIGER OPTIONS DF ---")
-print(tiger_option_df.head().to_string())
-
-print("\n--- TIGER STOCKS & DIV DF ---")
-print(tiger_stock_df.head().to_string())
-
-tiger_option_df.to_csv('data/processed/tiger_options.csv', index=False)
-tiger_stock_df.to_csv('data/processed/tiger_stocks.csv', index=False)
+except FileNotFoundError as e:
+    st.error(str(e))
