@@ -43,18 +43,28 @@ if "stock_type" in filtered_df.columns:
 # ==========================================
 # Header & Top KPIs
 # ==========================================
-st.title("MyFinance Investment Dashboard")
+# Pull Last Month's Ending Total Assets (second-to-last row in combined_summary)
+last_month_assets = 0.0
+prev_month_assets = 0.0
+last_month_label = "Last Month"
 
-total_pl = pd.to_numeric(filtered_df.get("pl", 0), errors="coerce").sum()
-win_rate = (pd.to_numeric(filtered_df.get("pl", 0), errors="coerce") > 0).mean() * 100 if len(filtered_df) else 0
-latest_fg = (
-    combined_summary["Fear_and_Greed_Index"].dropna().iloc[-1]
-    if "Fear_and_Greed_Index" in combined_summary.columns and not combined_summary["Fear_and_Greed_Index"].dropna().empty
-    else None
-)
+if "ending_total_assets" in combined_summary.columns:
+    valid_summary = combined_summary.dropna(subset=["ending_total_assets"]).copy()
+    valid_summary["ending_total_assets"] = pd.to_numeric(valid_summary["ending_total_assets"], errors="coerce")
+    valid_summary = valid_summary.dropna(subset=["ending_total_assets"])
 
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Total Realized P&L", f"${total_pl:,.2f}")
+    if len(valid_summary) >= 2:
+        last_month_assets = valid_summary["ending_total_assets"].iloc[-2]
+        prev_month_assets = valid_summary["ending_total_assets"].iloc[-3] if len(valid_summary) >= 3 else last_month_assets
+        if "month_year" in valid_summary.columns:
+            last_month_label = pd.to_datetime(valid_summary["month_year"].iloc[-2]).strftime("%b %Y")
+    elif len(valid_summary) == 1:
+        last_month_assets = valid_summary["ending_total_assets"].iloc[-1]
+        prev_month_assets = last_month_assets
+
+asset_delta = last_month_assets - prev_month_assets
+
+k1.metric(f"Ending Total Assets ({last_month_label})", f"${last_month_assets:,.2f}", f"${asset_delta:+,.2f}")
 k2.metric("Total Trades / Rows", f"{len(filtered_df):,}")
 k3.metric("Win Rate", f"{win_rate:.1f}%")
 k4.metric("Latest Fear & Greed", f"{latest_fg:.0f}" if latest_fg is not None else "N/A")
