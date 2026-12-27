@@ -1,39 +1,24 @@
-name: Run Investment Notebook
+name: Process Stock P&L
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  run-notebook:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: "3.11"
 
-      - name: Install Dependencies
-        run: |
-          pip install papermill jupyter pandas yfinance gspread google-auth google-auth-oauthlib
+      - name: Install dependencies
+        run: pip install pandas openpyxl
 
-      - name: Execute Investment Notebook
-        env:
-          GCP_KEY_JSON: ${{ secrets.GCP_KEY_JSON }}
-        run: |
-          if [ -n "$GCP_KEY_JSON" ]; then
-            echo "$GCP_KEY_JSON" > gcp_key.json
-          fi
-          papermill Investment.ipynb output_investment.ipynb
-
-      - name: Commit Output Back to Repo
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add output_investment.ipynb
-          git commit -m "Auto-executed notebook results" || exit 0
-          git push
+      - name: Process Stock P&L data
+        run: python process_data.py
