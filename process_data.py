@@ -3,6 +3,7 @@ import os
 import pandas as pd
 import numpy as np
 
+# Load tiger file
 files = [
     f for f in glob.glob("STOCK_P&L_*")
     if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
@@ -22,6 +23,22 @@ tiger_df.columns = tiger_df.columns.str.lower()
 # extract stock
 tiger_df["stock"] = tiger_df["symbol"].str.extract(r"^([^\d]*)")
 
+# Load moomoo file
+files = [
+    f for f in glob.glob("History-Margin*")
+    if os.path.isfile(f) and not os.path.basename(f).startswith("~$")
+]
+if not files:
+    raise FileNotFoundError("No file starting with 'STOCK_P&L_' found in the main folder.")
+
+latest_file = sorted(files)[-1]
+print(f"Loading: {latest_file}")
+
+if latest_file.lower().endswith(".csv"):
+    moomoo_df = pd.read_csv(latest_file, encoding="utf-8-sig")
+else:
+    moomoo_df = pd.read_excel(latest_file, sheet_name=0, engine="openpyxl")
+    
 # extract expiration date
 tiger_df["expiration_date"] = tiger_df["symbol"].str.extract(r"(\d{8})")
 tiger_df["expiration_date"] = pd.to_datetime(tiger_df["expiration_date"], format="%Y%m%d")
@@ -75,6 +92,135 @@ tiger_stock_df = tiger_stock_df.drop(columns=[
 tiger_stock_df.rename(columns={'security type': 'security_type'}, inplace=True)
 # Rename P&L columns to be consistent
 tiger_stock_df.rename(columns={'unrealized p&l': 'unrealized p&l', 'realized p&l': 'realized p&l'}, inplace=True)
+
+# drop those which transactions were cancelled.
+moomoo_df = moomoo_df[moomoo_df['Status'] != 'Cancelled']
+# keep relevant columns
+relevant_columns = ['Side', 'Symbol', 'Name', 'Order Price', 'Order Qty', 'Order Amount', 'Markets', 'Fill Time', 'Total']
+moomoo_df = moomoo_df[relevant_columns]
+moomoo_df.columns = moomoo_df.columns.str.lower()
+
+# extract the stock ticker from symbol
+moomoo_df["stock"] = np.where(
+  moomoo_df["symbol"].astype(str).str.match(r"^\d+$"),   # pure digits (HK stocks)
+  moomoo_df["symbol"],                                   # keep full symbol
+  moomoo_df["symbol"].astype(str).str.extract(r"^([A-Za-z]+)").iloc[:, 0]  # extract letters
+)
+
+# extract the option expiration date from Symbol
+moomoo_df["expiration_date"] = moomoo_df["symbol"].str.extract(r"(\d{6})")
+moomoo_df["expiration_date"] = pd.to_datetime(moomoo_df["expiration_date"], format="%y%m%d")
+moomoo_df["expiration_date"] = moomoo_df["expiration_date"].dt.strftime("%d %b %y")
+
+# identify if trade is OPT or STK and if is OPT then is it a call or put
+moomoo_df["security_type"] = moomoo_df["name"].astype(str).str.contains(r"\d").map(
+    {True: "OPT", False: "STK"}
+)
+moomoo_df["option type"] = moomoo_df["symbol"].str.extract(r"\d{6}([CP])")
+
+moomoo_df["option type"] = moomoo_df.apply(
+    lambda row: "CALL" if row["option type"] == "C" and row["security_type"] == "OPT"
+    else "PUT" if row["option type"] == "P" and row["security_type"] == "OPT"
+    else None,
+    axis=1
+)
+
+# extract the strike price from optuons
+moomoo_df["strike_raw"] = moomoo_df["symbol"].str.extract(r"[A-Za-z](\d+)$")
+moomoo_df["strike_raw"] = pd.to_numeric(moomoo_df["strike_raw"], errors="coerce")
+moomoo_df["strike price"] = moomoo_df["strike_raw"] / 1000
+
+# extract and convert the order time to proper date
+moomoo_df["fill time"] = moomoo_df["fill time"].str.replace(r"\s[A-Z]{2,4}$", "", regex=True)
+moomoo_df["fill time"] = pd.to_datetime(
+    moomoo_df["fill time"],
+    format="%b %d, %Y %H:%M:%S",
+    errors="coerce"
+)
+moomoo_df["fill time"] = moomoo_df["fill time"].dt.strftime("%d %b %y")
+
+# 1. Filter and make an explicit copy to avoid SettingWithCopyWarning
+moomoo_stock_df = moomoo_df[moomoo_df["security_type"] == "STK"].copy()
+
+# Clean 'order amount' string to numeric
+moomoo_stock_df["order amount"] = (
+    moomoo_stock_df["order amount"]
+    .astype(str)
+    .str.replace(r"[$,]", "", regex=True)
+    .str.strip()
+)
+moomoo_stock_df["order amount"] = pd.to_numeric(moomoo_stock_df["order amount"], errors="coerce")
+
+# Map transaction side to signed values
+sign = moomoo_stock_df["side"].map({"Buy": 1, "Sell": -1}).fillna(0)
+
+moomoo_stock_df["order qty"] = moomoo_stock_df["order qty"] * sign
+moomoo_stock_df["order amount"] = moomoo_stock_df["order amount"] * sign
+
+# 2. Group by stock
+moomoo_stock_df = moomoo_stock_df.groupby("stock", as_index=False).agg({
+    "order qty": "sum",
+    "order amount": "sum",
+    "total": "sum",
+    "security_type": "first",
+    "markets": "first"
+})
+
+# 3. Filter out zero/negative quantity FIRST to prevent division by zero
+moomoo_stock_df = moomoo_stock_df[moomoo_stock_df["order qty"] >= 0].copy()
+
+# 4. Compute average price safely
+moomoo_stock_df["average_price"] = (
+    moomoo_stock_df["order amount"] / moomoo_stock_df["order qty"]
+)
+
+# 1. Get unique tickers only where order qty is not 0
+active_tickers = (
+    moomoo_stock_df[moomoo_stock_df["order qty"] != 0]["stock"]
+    .unique()
+    .tolist()
+)
+
+# 2. Fetch the latest live price from Yahoo Finance
+price_data = yf.download(active_tickers, period="1d", interval="1m")["Close"]
+live_prices = price_data.iloc[-1] if not price_data.empty else {}
+
+# 3. Create the new column using np.where to check the condition
+# If order qty != 0, map the ticker to its live price; otherwise, leave it as NaN (or 0)
+moomoo_stock_df["live_price"] = np.where(
+    moomoo_stock_df["order qty"] != 0,
+    moomoo_stock_df["stock"].map(live_prices),
+    np.nan,  # You can replace np.nan with 0 if preferred
+)
+
+moomoo_stock_df["realized p&l"] = np.where(
+    moomoo_stock_df["order qty"] == 0,
+    (moomoo_stock_df["order amount"] * -1) - moomoo_stock_df["total"],  # <-- Added comma here
+    np.nan,
+)
+
+# Calculate Unrealised P&L where order qty > 0
+moomoo_stock_df["unrealized p&l"] = np.where(
+    moomoo_stock_df["order qty"] > 0,
+    (moomoo_stock_df["live_price"] - moomoo_stock_df["average_price"])
+    * moomoo_stock_df["order qty"],
+    np.nan,  # Fills closed positions (qty <= 0) with NaN
+)
+
+moomoo_option_df = moomoo_df[moomoo_df["security_type"] == "OPT"].copy()
+
+# Remove commas and convert 'order amount' to numeric
+moomoo_option_df['order amount'] = moomoo_option_df['order amount'].astype(str).str.replace(',', '', regex=False)
+moomoo_option_df['order amount'] = pd.to_numeric(moomoo_option_df['order amount'], errors='coerce')
+
+# Remove commas and convert 'total' to numeric
+moomoo_option_df['total'] = moomoo_option_df['total'].astype(str).str.replace(',', '', regex=False)
+moomoo_option_df['total'] = pd.to_numeric(moomoo_option_df['total'], errors='coerce')
+
+moomoo_option_df['pl'] = moomoo_option_df['order amount'] - moomoo_option_df['total']
+# Rename 'markets' to 'market' for consistency with tiger_option_df
+moomoo_option_df = moomoo_option_df.drop(columns=[
+    'side', 'symbol', 'name', 'order price', 'strike_raw', 'order amount', 'total'])
 
 print(tiger_stock_df.head())
 print(tiger_option_df.head())
