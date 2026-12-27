@@ -7,6 +7,7 @@ import gspread
 import numpy as np
 import pandas as pd
 import yfinance as yf
+import requests
 from google.oauth2.service_account import Credentials
 
 # ==========================================
