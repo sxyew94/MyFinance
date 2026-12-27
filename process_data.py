@@ -223,5 +223,5 @@ moomoo_option_df['pl'] = moomoo_option_df['order amount'] - moomoo_option_df['to
 moomoo_option_df = moomoo_option_df.drop(columns=[
     'side', 'symbol', 'name', 'order price', 'strike_raw', 'order amount', 'total'])
 
-print(tiger_stock_df.head())
-print(tiger_option_df.head())
+print(moomoo_stock_df.head())
+print(moomoo_option_df.head())
