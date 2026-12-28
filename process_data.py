@@ -175,7 +175,7 @@ if parsed_records:
     print(cpf_df.tail())
 else:
     print("No CPF transaction rows were captured from the PDFs in the main folder.")
-melted_cpf_df = combined_df.melt(
+melted_cpf_df = cpf_df.melt(
     id_vars=['Date', 'Code'],
     value_vars=['OA', 'SA', 'MA'],
     var_name='Account_Type',
