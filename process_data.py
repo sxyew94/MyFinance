@@ -251,7 +251,7 @@ print(grouped_monthly)
 # ==========================================
 # 3. Merge Files
 # ==========================================
-# 1. Clean numeric columns on investment_summary first
+# 1. Clean numeric columns on raw investment_summary
 num_cols = [c for c in investment_summary.columns if c not in ["month_year", "Brokers"]]
 for col in num_cols:
     investment_summary[col] = (
@@ -262,129 +262,99 @@ for col in num_cols:
         .fillna(0.0)
     )
 
-# 2. Normalize month_year to YYYY-MM-01 and sort oldest -> newest for .shift() & .cumprod()
+# 2. Normalize month_year to YYYY-MM-01 (disregarding day)
 investment_summary["month_year"] = (
     pd.to_datetime(investment_summary["month_year"].astype(str).str.strip(), format="mixed", errors="coerce")
     .dt.to_period("M")
     .dt.to_timestamp()
+    .astype("datetime64[ns]")
 )
-investment_summary = investment_summary.sort_values(["Brokers", "month_year"], ascending=True).reset_index(drop=True)
 
-# 3. Build monthly_investment_summary (summed across brokers, sorted latest first)
+# 3. Sum all numeric columns across all brokers by month_year (sorted oldest -> newest for calculations)
 monthly_investment_summary = (
     investment_summary.drop(columns=["Brokers"], errors="ignore")
     .groupby("month_year", as_index=False)
     .sum()
-    .sort_values("month_year", ascending=False)
+    .sort_values("month_year", ascending=True)
     .reset_index(drop=True)
 )
 
-# 4. Shift ending_total_assets within Broker group
-investment_summary["previous_month_assets"] = (
-    investment_summary.groupby("Brokers")["ending_total_assets"]
-    .shift(1)
-    .fillna(0.0)
+# 4. Calculate total portfolio Previous Month Assets, P&L, P&L %, and Time-Weighted Cumulative Return
+monthly_investment_summary["previous_month_assets"] = (
+    monthly_investment_summary["ending_total_assets"].shift(1).fillna(0.0)
 )
+monthly_investment_summary.loc[0, "previous_month_assets"] = monthly_investment_summary.loc[0, "Deposit(SGD)"]
 
-# 5. Handle initial row deposits for previous_month_assets
-first_row_indices = investment_summary.groupby("Brokers").head(1).index
-investment_summary.loc[first_row_indices, "previous_month_assets"] = (
-    investment_summary.loc[first_row_indices, "Deposit(SGD)"]
-)
-
-# 6. P&L Calculations
 full_pnl = (
-    investment_summary["ending_total_assets"]
-    - investment_summary["previous_month_assets"]
-    - investment_summary["Deposit(SGD)"]
-    + investment_summary["Withdraw(SGD)"]
+    monthly_investment_summary["ending_total_assets"]
+    - monthly_investment_summary["previous_month_assets"]
+    - monthly_investment_summary["Deposit(SGD)"]
+    + monthly_investment_summary["Withdraw(SGD)"]
 )
-
 first_row_pnl = (
-    investment_summary["ending_total_assets"]
-    - investment_summary["previous_month_assets"]
+    monthly_investment_summary["ending_total_assets"]
+    - monthly_investment_summary["previous_month_assets"]
 )
 
-investment_summary["P&L"] = np.where(
-    investment_summary.index.isin(first_row_indices), first_row_pnl, full_pnl
+monthly_investment_summary["P&L"] = np.where(
+    monthly_investment_summary.index == 0, first_row_pnl, full_pnl
 )
-
-investment_summary["P&L(percent)"] = np.where(
-    investment_summary["previous_month_assets"] != 0,
-    investment_summary["P&L"] / investment_summary["previous_month_assets"],
+monthly_investment_summary["P&L(percent)"] = np.where(
+    monthly_investment_summary["previous_month_assets"] != 0,
+    monthly_investment_summary["P&L"] / monthly_investment_summary["previous_month_assets"],
     0.0,
 )
+monthly_investment_summary["Cumulative_R"] = (1 + monthly_investment_summary["P&L(percent)"]).cumprod() - 1
 
-# 7. Cumulative Returns (time-weighted returns)
-investment_summary["Cumulative_R"] = (
-    1 + investment_summary["P&L(percent)"]
-).groupby(investment_summary["Brokers"]).cumprod() - 1
+# 5. Fetch S&P 500 historical data
+start_date = monthly_investment_summary["month_year"].min().strftime("%Y-%m-%d")
+end_date = (monthly_investment_summary["month_year"].max() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
 
-# 8. Clean up column names for BigQuery / CSV compatibility
-investment_summary.columns = (
-    investment_summary.columns.str.replace(r"[&%()\- ]", "_", regex=True)
-    .str.replace(r"_{2,}", "_", regex=True)
-    .str.strip("_")
-)
-
-# 1. Clean up existing columns, normalize datetime resolution, and sort cleanly ONCE
-if 'S&P' in investment_summary.columns:
-    investment_summary = investment_summary.drop(columns=['S&P'])
-investment_summary['month_year'] = pd.to_datetime(investment_summary['month_year']).astype('datetime64[ns]')
-investment_summary = investment_summary.sort_values('month_year').reset_index(drop=True)
-
-# 2. Extract accurate date ranges
-start_date = investment_summary['month_year'].min().strftime('%Y-%m-%d')
-end_date = (investment_summary['month_year'].max() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
-
-# 3. Fetch S&P 500 historical data
-sp500_data = yf.download('^GSPC', start=start_date, end=end_date)[['Close']].reset_index()
-
+sp500_data = yf.download("^GSPC", start=start_date, end=end_date)[["Close"]].reset_index()
 if isinstance(sp500_data.columns, pd.MultiIndex):
     sp500_data.columns = sp500_data.columns.get_level_values(0)
 
-sp500_data.rename(columns={'Date': 'month_year', 'Close': 'S&P'}, inplace=True)
-sp500_data['month_year'] = pd.to_datetime(sp500_data['month_year']).astype('datetime64[ns]')
-sp500_data = sp500_data.sort_values('month_year').reset_index(drop=True)
+sp500_data.rename(columns={"Date": "month_year", "Close": "S&P"}, inplace=True)
+sp500_data["month_year"] = pd.to_datetime(sp500_data["month_year"]).astype("datetime64[ns]")
+sp500_data = sp500_data.sort_values("month_year").reset_index(drop=True)
 
-# Calculate S&P Returns on the isolated index data BEFORE merging
-sp500_data['previous month s&p'] = sp500_data['S&P'].shift(1)
-sp500_data['S&P(percent)'] = (sp500_data['S&P'] - sp500_data['previous month s&p']) / sp500_data['previous month s&p']
-sp500_data['SP500_Cumulative_R'] = (1 + sp500_data['S&P(percent)'].fillna(0)).cumprod() - 1
+sp500_data["previous month s&p"] = sp500_data["S&P"].shift(1)
+sp500_data["S&P(percent)"] = (sp500_data["S&P"] - sp500_data["previous month s&p"]) / sp500_data["previous month s&p"]
+sp500_data["SP500_Cumulative_R"] = (1 + sp500_data["S&P(percent)"].fillna(0)).cumprod() - 1
 
 # 4. Fetch historical Fear & Greed data from Alternative.me API
 url = "https://api.alternative.me/fng/?limit=0"
 response = requests.get(url).json()
 
-fg_df = pd.DataFrame(response['data'])
-fg_df['month_year'] = pd.to_datetime(fg_df['timestamp'].astype(int), unit='s').astype('datetime64[ns]')
-fg_df['Fear_and_Greed_Index'] = fg_df['value'].astype(float)
-fg_df = fg_df.sort_values('month_year').reset_index(drop=True)
+fg_df = pd.DataFrame(response["data"])
+fg_df["month_year"] = pd.to_datetime(fg_df["timestamp"].astype(int), unit="s").astype("datetime64[ns]")
+fg_df["Fear_and_Greed_Index"] = fg_df["value"].astype(float)
+fg_df = fg_df.sort_values("month_year").reset_index(drop=True)
 
-# 5. Merge S&P data columns back into investment_summary
-investment_summary = pd.merge_asof(
-    investment_summary,
+# 7. Merge S&P 500 and Fear & Greed onto the summed monthly table
+monthly_investment_summary = pd.merge_asof(
+    monthly_investment_summary,
     sp500_data,
-    on='month_year',
-    direction='backward'
+    on="month_year",
+    direction="backward",
+)
+monthly_investment_summary = pd.merge_asof(
+    monthly_investment_summary,
+    fg_df[["month_year", "Fear_and_Greed_Index"]],
+    on="month_year",
+    direction="backward",
 )
 
-# 6. Merge Fear & Greed data columns onto investment_summary
-investment_summary = pd.merge_asof(
-    investment_summary,
-    fg_df[['month_year', 'Fear_and_Greed_Index']],
-    on='month_year',
-    direction='backward'
+# 8. Clean column names and sort from latest date first for display/export
+monthly_investment_summary.columns = (
+    monthly_investment_summary.columns
+    .str.replace(r"[&%()\- ]", "_", regex=True)
+    .str.replace(r"_{2,}", "_", regex=True)
+    .str.strip("_")
 )
 
-investment_summary.columns = (
-    investment_summary.columns
-    .str.replace(r'[&%()\- ]', '_', regex=True)
-    .str.replace(r'_{2,}', '_', regex=True)
-    .str.strip('_')
-)
-
-print(investment_summary.head())
+monthly_investment_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
+print(monthly_investment_summary.head())
 
 expense_df = expense.copy()
 
