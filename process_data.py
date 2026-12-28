@@ -246,3 +246,4 @@ grouped_monthly['Cumulative_Amount'] = grouped_monthly.groupby('Account_Type')['
 # Convert Month_Year back to standard date format for BigQuery
 grouped_monthly['Month_Year'] = grouped_monthly['Month_Year'].dt.date
 # Preview the wide cumulative table
+print(grouped_monthly)
