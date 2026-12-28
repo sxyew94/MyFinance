@@ -353,7 +353,7 @@ sp500_data['S&P(percent)'] = (sp500_data['S&P'] - sp500_data['previous month s&p
 sp500_data['SP500_Cumulative_R'] = (1 + sp500_data['S&P(percent)'].fillna(0)).cumprod() - 1
 
 # 4. Fetch historical Fear & Greed data from Alternative.me API
-url = "https://alternative.me"
+url = "https://api.alternative.me/fng/?limit=0"
 response = requests.get(url).json()
 
 fg_df = pd.DataFrame(response['data'])
