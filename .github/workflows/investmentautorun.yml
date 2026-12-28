@@ -10,7 +10,6 @@ on:
       - "*.pdf"
       - "*.PDF"
       - "process_data.py"
-      - "process_cpf.py"
       - ".github/workflows/investmentautorun.yml"
   workflow_dispatch:
   schedule:
@@ -39,13 +38,10 @@ jobs:
       - name: Install dependencies
         run: pip install pandas openpyxl yfinance gspread google-auth requests pdfplumber
 
-      - name: Process Stock P&L & Google Sheet data
+      - name: Process Stock P&L, Google Sheet & CPF data
         env:
           GC_SA_KEYS: ${{ secrets.GC_SA_KEYS }}
         run: python process_data.py
-
-      - name: Process CPF PDF statements
-        run: python process_cpf.py
 
       - name: Commit processed CSVs
         run: |
