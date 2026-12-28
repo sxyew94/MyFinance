@@ -266,10 +266,14 @@ for col in num_cols:
         .fillna(0.0)
     )
 
-# 2. Parse month_year as datetime so sorting works chronologically
-inv_df["month_year"] = pd.to_datetime(inv_df["month_year"], errors="coerce")
+# 2. Strip out the day so all dates in the same month become YYYY-MM-01
+inv_df["month_year"] = (
+    pd.to_datetime(inv_df["month_year"].astype(str).str.strip(), format="mixed", errors="coerce")
+    .dt.to_period("M")
+    .dt.to_timestamp()
+)
 
-# 3. Group by month_year, sum all numeric columns (excluding Brokers), and sort latest first
+# 3. Group by the normalized month_year, sum numeric columns, and sort latest first
 monthly_investment_summary = (
     inv_df.drop(columns=["Brokers"], errors="ignore")
     .groupby("month_year", as_index=False)
@@ -279,7 +283,6 @@ monthly_investment_summary = (
 )
 
 print(monthly_investment_summary.head())
-
 
 expense_df = expense.copy()
 
