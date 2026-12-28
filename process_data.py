@@ -252,30 +252,35 @@ print(grouped_monthly)
 # 3. Merge Files
 # ==========================================
 
-# Columns to sum across all brokers per month_year
-num_cols = [c for c in investment_summary.columns if c not in ["month_year", "Brokers"]]
+inv_df = investment_summary.copy()
+
+# 1. Convert numeric columns (everything except month_year and Brokers) to floats
+num_cols = [c for c in inv_df.columns if c not in ["month_year", "Brokers"]]
 
 for col in num_cols:
-    investment_summary[col] = (
+    inv_df[col] = (
         pd.to_numeric(
-            investment_summary[col].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+            inv_df[col].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
             errors="coerce",
         )
         .fillna(0.0)
     )
 
-# Group by month_year and sum all numeric columns (excluding Brokers)
+# 2. Parse month_year as datetime so sorting works chronologically
+inv_df["month_year"] = pd.to_datetime(inv_df["month_year"], errors="coerce")
+
+# 3. Group by month_year, sum all numeric columns (excluding Brokers), and sort latest first
 monthly_investment_summary = (
-    investment_summary.drop(columns=["Brokers"], errors="ignore")
+    inv_df.drop(columns=["Brokers"], errors="ignore")
     .groupby("month_year", as_index=False)
     .sum()
-    .sort_values("month_year")
+    .sort_values("month_year", ascending=False)
     .reset_index(drop=True)
 )
 
 print(monthly_investment_summary.head())
 
-# Work on your `expense` DataFrame loaded from Google Sheets
+
 expense_df = expense.copy()
 
 # 1. Clean Amount column to numeric floats
@@ -287,16 +292,16 @@ expense_df["Amount"] = (
     .fillna(0.0)
 )
 
-# 2. Parse DD-MM-YYYY dates into month_year (e.g., 2023-01-01)
-expense_df["Date"] = pd.to_datetime(expense_df["Date"], dayfirst=True, errors="coerce")
+# 2. Parse MM-DD-YYYY dates into month_year (e.g., 02-01-2023 -> 2023-02-01)
+expense_df["Date"] = pd.to_datetime(expense_df["Date"], format="%m-%d-%Y", errors="coerce")
 expense_df["month_year"] = expense_df["Date"].dt.to_period("M").dt.to_timestamp()
 
-# 3. Sum Amount by month_year
+# 3. Sum Amount by month_year and sort from latest date first
 monthly_expense = (
     expense_df.groupby("month_year", as_index=False)["Amount"]
     .sum()
     .rename(columns={"Amount": "Total_Expense"})
-    .sort_values("month_year")
+    .sort_values("month_year", ascending=False)
     .reset_index(drop=True)
 )
 
