@@ -207,7 +207,6 @@ def load_data():
 
 monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df = load_data()
 
-
 return monthly_df, cpf_breakdown_df, expense_df
 
 monthly_df, cpf_breakdown_df, expense_df = load_data()
@@ -765,7 +764,10 @@ with tab4:
         # ==========================================
         # Monthly Expense Bar Chart (Red if > Expense_Ratio * salary, else Green)
         # ==========================================
-        yr_monthly_df = monthly_df[monthly_df["month_year"].dt.year == selected_exp_year].copy()
+               # ==========================================
+        # Monthly Expense Bar Chart (Includes This Month)
+        # ==========================================
+        yr_monthly_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == selected_exp_year].copy()
         yr_monthly_df = yr_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
 
         if not yr_monthly_df.empty:
@@ -882,18 +884,17 @@ with tab4:
             st.plotly_chart(fig_cat_yoy, use_container_width=True)
         else:
             st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+
         # ==========================================
-        # All-Time Cumulative Budget Surplus / Overspend Line Graph
-        # Formula: cumsum(Expense_Ratio * salary - Total_Expense) from first month ever
+        # All-Time Cumulative Budget Surplus / Overspend Line Graph (Includes This Month)
         # ==========================================
-        all_time_df = monthly_df.sort_values("month_year", ascending=True).copy()
+        all_time_df = exp_monthly_df.sort_values("month_year", ascending=True).copy()
         all_time_df["Monthly_Diff"] = (
             all_time_df["Expense_Ratio"] * all_time_df["salary"]
             - all_time_df["Total_Expense"]
         )
         all_time_df["Cum_Overspend"] = all_time_df["Monthly_Diff"].cumsum()
 
-        # Filter to the selected year for display (retaining the running all-time cumulative balance)
         yr_cum_df = all_time_df[all_time_df["month_year"].dt.year == selected_exp_year].copy()
 
         if not yr_cum_df.empty:
@@ -950,4 +951,3 @@ with tab4:
                 showlegend=False,
             )
             st.plotly_chart(fig_cum_exp, use_container_width=True)
-
