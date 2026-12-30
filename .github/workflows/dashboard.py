@@ -136,6 +136,7 @@ def load_data():
     expense_df = pd.read_csv("data/processed/gsheet_expense.csv")
     salary_df = pd.read_csv("data/processed/gsheet_salary.csv")
     er_df = pd.read_csv("data/processed/gsheet_expenseratio.csv")
+    inv_summary_df = pd.read_csv("data/processed/investment_summary.csv")
 
     current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
 
@@ -144,6 +145,12 @@ def load_data():
             df.rename(columns={"Month_Year": "month_year"}, inplace=True)
         if "month_year" in df.columns:
             df["month_year"] = pd.to_datetime(df["month_year"])
+    
+    if "month_year" in inv_summary_df.columns:
+        inv_summary_df["month_year"] = pd.to_datetime(inv_summary_df["month_year"])
+    for col in ["ending_total_assets", "ending_cash_balance"]:
+        if col in inv_summary_df.columns:
+            inv_summary_df[col] = pd.to_numeric(inv_summary_df[col], errors="coerce").fillna(0.0)
 
     # Exclude current in-progress month from Overview Asset KPIs
     monthly_df = (
@@ -214,9 +221,9 @@ def load_data():
     )
     monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
 
-    return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df
+    return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df
 
-monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df = load_data()
+monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df = load_data()
 
 if monthly_df.empty:
     st.warning("No completed historical month data found.")
@@ -351,6 +358,57 @@ with k3:
 
 with k4:
     st.metric(f"Savings ({selected_month_str})", f"S${sav_val:,.0f}", fmt_ytd_delta(sav_val, base_sav))
+
+
+# ==========================================
+# Main Overview Pie Chart: Cash, CPF, Equities, Crypto
+# ==========================================
+inv_mo = inv_summary_df[inv_summary_df["month_year"] == curr_date].copy()
+inv_mo["Brokers_Clean"] = inv_mo["Brokers"].astype(str).str.strip().str.lower()
+
+# Equities: ending_total_assets - ending_cash_balance (excluding Crypto)
+non_crypto = inv_mo[inv_mo["Brokers_Clean"] != "crypto"]
+equities_val = max((non_crypto["ending_total_assets"] - non_crypto["ending_cash_balance"]).sum(), 0.0)
+
+# Crypto: ending_total_assets - ending_cash_balance for Crypto
+crypto_rows = inv_mo[inv_mo["Brokers_Clean"] == "crypto"]
+crypto_val = max((crypto_rows["ending_total_assets"] - crypto_rows["ending_cash_balance"]).sum(), 0.0)
+
+# Cash & CPF from monthly_summary.csv
+cash_val = max(curr_row["ending_cash_balance"] + curr_row["saving"], 0.0)
+cpf_val = max(curr_row["CPF"], 0.0)
+
+asset_mix_df = pd.DataFrame({
+    "Category": ["Cash", "CPF", "Equities", "Crypto"],
+    "Amount": [cash_val, cpf_val, equities_val, crypto_val],
+})
+asset_mix_df = asset_mix_df[asset_mix_df["Amount"] > 0]
+
+fig_asset_pie = px.pie(
+    asset_mix_df,
+    names="Category",
+    values="Amount",
+    hole=0.52,
+    title=f"Asset Class Breakdown ({selected_month_str})",
+    color="Category",
+    color_discrete_map={
+        "Equities": "#1DB954",
+        "CPF": "#4ADE80",
+        "Cash": "#F59E0B",
+        "Crypto": "#38BDF8",
+    },
+)
+fig_asset_pie.update_traces(
+    texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
+    textposition="outside",
+    textfont=dict(color="#F5F5F5", size=12),
+    outsidetextfont=dict(color="#F5F5F5", size=12),
+    marker=dict(line=dict(color="#181818", width=2)),
+    hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+)
+fig_asset_pie = style_fig(fig_asset_pie, height=340)
+fig_asset_pie.update_layout(showlegend=False, margin=dict(t=55, b=35, l=40, r=40))
+st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
 st.divider()
 
