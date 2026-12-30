@@ -776,7 +776,56 @@ with tab4:
             )
             st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
 
-               # ==========================================
+                    st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
+
+        with side_col:
+            st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+            for _, row in seg_summary.iterrows():
+                seg_label = row["Segment"]
+                pct_val = row["Pct"]
+                amt_val = row["Amount"]
+                dot_color = seg_color_map.get(seg_label, "#1DB954")
+                cat_list_str = seg_categories.get(seg_label, "No spend recorded")
+
+                st.markdown(
+                    f"""
+                    <div style="
+                        background-color: #181818;
+                        border: 1px solid #2A2A2A;
+                        border-radius: 12px;
+                        padding: 12px 16px;
+                        margin-bottom: 10px;
+                        display: flex;
+                        align-items: center;
+                        gap: 16px;
+                    ">
+                        <div style="
+                            min-width: 68px;
+                            text-align: center;
+                            border-left: 4px solid {dot_color};
+                            padding-left: 10px;
+                        ">
+                            <div style="color: #F5F5F5; font-size: 1.45rem; font-weight: 800; line-height: 1.1;">
+                                {pct_val:.0f}%
+                            </div>
+                            <div style="color: #A3A3A3; font-size: 0.8rem; margin-top: 2px;">
+                                S${amt_val:,.0f}
+                            </div>
+                        </div>
+                        <div>
+                            <div style="color: #F5F5F5; font-size: 1rem; font-weight: 700; margin-bottom: 3px;">
+                                {seg_label}
+                            </div>
+                            <div style="color: #A3A3A3; font-size: 0.85rem; line-height: 1.35;">
+                                {cat_list_str}
+                            </div>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+        # ==========================================
         # Monthly Expense Bar Chart (Includes This Month)
         # ==========================================
         yr_monthly_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == selected_exp_year].copy()
