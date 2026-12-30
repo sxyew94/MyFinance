@@ -166,7 +166,19 @@ month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
 
 title_col, filter_col = st.columns([3, 1])
 with title_col:
-    st.title("XY Finance")
+    st.markdown(
+        """
+        <div style="padding-top: 4px; padding-bottom: 8px;">
+            <div style="color: #ECF3F0; font-size: 2.1rem; font-weight: 700; line-height: 1.2;">
+                Overview
+            </div>
+            <div style="color: #8FA39A; font-size: 0.95rem; font-weight: 400; margin-top: 4px;">
+                XY Finance
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 with filter_col:
     selected_month_str = st.selectbox(
         "Select Month",
