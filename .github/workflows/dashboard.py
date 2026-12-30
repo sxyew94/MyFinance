@@ -11,12 +11,13 @@ st.set_page_config(page_title="XY Finance", layout="wide")
 st.markdown(
     """
     <style>
+       /* App Background (#121212) */
     .stApp {
-        background-color: #090D0B;
+        background-color: #121212;
         color: #ECF3F0;
     }
     header[data-testid="stHeader"] {
-        background-color: #090D0B;
+        background-color: #121212;
     }
     h1, h2, h3, h4 {
         color: #ECF3F0 !important;
