@@ -6,74 +6,86 @@ import streamlit as st
 st.set_page_config(page_title="XY Finance", layout="wide")
 
 # ==========================================
-# Custom Deep Obsidian & Emerald Theme CSS
+# Neutral Charcoal & Crisp Off-White Theme CSS
 # ==========================================
 st.markdown(
     """
     <style>
-       /* App Background (#121212) */
+    /* Page Background (#121212) */
     .stApp {
         background-color: #121212;
-        color: #ECF3F0;
+        color: #F5F5F5;
     }
     header[data-testid="stHeader"] {
         background-color: #121212;
     }
+
+    /* Headings & Labels */
     h1, h2, h3, h4 {
-        color: #ECF3F0 !important;
+        color: #F5F5F5 !important;
     }
     p, label, .stMarkdown {
-        color: #8FA39A;
+        color: #A3A3A3;
     }
+
+    /* Card Fill (#181818) & 1px Solid Border (#2A2A2A) */
     div[data-testid="stMetric"],
     div[data-testid="stPlotlyChart"],
     div[data-testid="stDataFrame"] {
-        background-color: #111815;
-        border: 1px solid #22302A;
+        background-color: #181818;
+        border: 1px solid #2A2A2A;
         border-radius: 12px;
         padding: 16px;
     }
+
+    /* Metric Typography */
     div[data-testid="stMetricLabel"] p {
-        color: #8FA39A !important;
-        font-size: 0.9rem;
+        color: #A3A3A3 !important;
+        font-size: 0.95rem;
     }
     div[data-testid="stMetricValue"] {
-        color: #ECF3F0 !important;
+        color: #F5F5F5 !important;
         font-weight: 700;
     }
     div[data-testid="stMetricDelta"] svg {
         fill: currentColor;
     }
+
+    /* Selectbox & Hover (#181818 fill, #2A2A2A border) */
     div[data-baseweb="select"] > div {
-        background-color: #111815 !important;
-        border: 1px solid #22302A !important;
-        color: #ECF3F0 !important;
+        background-color: #181818 !important;
+        border: 1px solid #2A2A2A !important;
+        color: #F5F5F5 !important;
         border-radius: 8px;
     }
     div[data-baseweb="select"] > div:hover {
-        background-color: #19231F !important;
-        border-color: #34D399 !important;
+        background-color: #222222 !important;
+        border-color: #4ADE80 !important;
     }
     ul[role="listbox"] {
-        background-color: #111815 !important;
-        border: 1px solid #22302A !important;
+        background-color: #181818 !important;
+        border: 1px solid #2A2A2A !important;
     }
     ul[role="listbox"] li:hover {
-        background-color: #19231F !important;
+        background-color: #222222 !important;
     }
+
+    /* Tabs Styling */
     button[data-baseweb="tab"] {
-        color: #8FA39A !important;
+        color: #A3A3A3 !important;
         font-weight: 600;
     }
     button[data-baseweb="tab"]:hover {
-        color: #34D399 !important;
+        color: #4ADE80 !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
-        color: #10B981 !important;
-        border-bottom-color: #10B981 !important;
+        color: #1DB954 !important;
+        border-bottom-color: #1DB954 !important;
     }
+
+    /* Subtle Divider */
     hr {
-        border-color: #22302A !important;
+        border-color: #2A2A2A !important;
     }
     </style>
     """,
@@ -82,22 +94,23 @@ st.markdown(
 
 def style_fig(fig):
     fig.update_layout(
-        paper_bgcolor="#111815",
-        plot_bgcolor="#111815",
-        font=dict(color="#ECF3F0"),
-        title_font=dict(color="#ECF3F0", size=16),
-        legend=dict(font=dict(color="#8FA39A"), bgcolor="rgba(0,0,0,0)"),
+        paper_bgcolor="#181818",
+        plot_bgcolor="#181818",
+        font=dict(color="#F5F5F5"),
+        title_font=dict(color="#F5F5F5", size=16),
+        legend=dict(font=dict(color="#A3A3A3"), bgcolor="rgba(0,0,0,0)"),
         xaxis=dict(
-            gridcolor="#22302A",
-            zerolinecolor="#22302A",
-            tickfont=dict(color="#8FA39A"),
-            title_font=dict(color="#8FA39A"),
+            gridcolor="#2A2A2A",
+            zerolinecolor="#2A2A2A",
+            tickfont=dict(color="#A3A3A3"),
+            title_font=dict(color="#A3A3A3"),
         ),
         yaxis=dict(
-            gridcolor="#22302A",
-            zerolinecolor="#22302A",
-            tickfont=dict(color="#8FA39A"),
-            title_font=dict(color="#8FA39A"),
+            gridcolor="#2A2A2A",
+            zerolinecolor="#2A2A2A",
+            tickfont=dict(color="#A3A3A3"),
+            title_font=dict(color="#A3A3A3"),
+            tickformat=",.0f",
         ),
     )
     return fig
@@ -143,7 +156,6 @@ def load_data():
             monthly_df[col] = 0.0
         monthly_df[col] = pd.to_numeric(monthly_df[col], errors="coerce").fillna(0.0)
 
-    # Total Assets = Ending Total Assets + Ending Cash Balance + Bank Savings + CPF
     monthly_df["Total_Assets"] = (
         monthly_df["ending_total_assets"]
         + monthly_df["saving"]
@@ -160,7 +172,7 @@ if monthly_df.empty:
     st.stop()
 
 # ==========================================
-# Top Header & Inline Month Selector
+# Top Header ("XYFinance" + "Overview") & Inline Month Selector
 # ==========================================
 monthly_desc = monthly_df.sort_values("month_year", ascending=False).reset_index(drop=True)
 month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
@@ -171,12 +183,12 @@ with title_col:
         """
         <div style="padding-top: 4px; padding-bottom: 12px;">
             <div style="font-size: 1.55rem; font-weight: 700; font-style: italic; letter-spacing: -0.5px; margin-bottom: 14px;">
-                <span style="color: #FFFFFF;">XY</span><span style="color: #1DB954;">Finance</span>
+                <span style="color: #F5F5F5;">XY</span><span style="color: #1DB954;">Finance</span>
             </div>
-            <div style="color: #FFFFFF; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
+            <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
                 Overview
             </div>
-            <div style="color: #B3B3B3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
+            <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
                 Track and manage your personal wealth at a glance
             </div>
         </div>
@@ -225,7 +237,7 @@ def fmt_ytd_delta(curr_v, base_v):
     return f"-S${abs(diff):,.0f} ({pct:.1f}% YTD vs {ytd_base_label})"
 
 # ==========================================
-# Top KPIs: Borderless Larger Assets + 3 Elevated Cards (Investments Excludes Broker Cash)
+# Top KPIs: Crisp Off-White Hero Figure + 3 Elevated Cards (#181818)
 # ==========================================
 assets_val = curr_row["Total_Assets"]
 base_assets = ytd_base_row["Total_Assets"]
@@ -233,12 +245,12 @@ assets_diff = assets_val - base_assets
 assets_pct = (assets_diff / base_assets * 100) if base_assets != 0 else 0.0
 
 if assets_diff >= 0:
-    ytd_color = "#10B981"
-    ytd_bg = "rgba(16, 185, 129, 0.14)"
+    ytd_color = "#4ADE80"
+    ytd_bg = "rgba(29, 185, 84, 0.14)"
     ytd_arrow = "▲"
     ytd_text = f"+S${assets_diff:,.0f} (+{assets_pct:.1f}% YTD vs {ytd_base_label})"
 else:
-    ytd_color = "#F43F5E"
+    ytd_color = "#FB7185"
     ytd_bg = "rgba(244, 63, 94, 0.14)"
     ytd_arrow = "▼"
     ytd_text = f"-S${abs(assets_diff):,.0f} ({assets_pct:.1f}% YTD vs {ytd_base_label})"
@@ -258,10 +270,10 @@ with k1:
     st.markdown(
         f"""
         <div style="padding: 8px 4px;">
-            <div style="color: #8FA39A; font-size: 0.95rem; font-weight: 500; margin-bottom: 4px;">
+            <div style="color: #A3A3A3; font-size: 1.05rem; font-weight: 500; margin-bottom: 6px;">
                 Assets ({selected_month_str})
             </div>
-            <div style="color: #1DB954; font-size: 3.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+            <div style="color: #F5F5F5; font-size: 3.3rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
                 S${assets_val:,.0f}
             </div>
             <div style="
@@ -269,8 +281,8 @@ with k1:
                 background-color: {ytd_bg};
                 color: {ytd_color};
                 border-radius: 6px;
-                padding: 4px 10px;
-                font-size: 0.85rem;
+                padding: 5px 12px;
+                font-size: 0.9rem;
                 font-weight: 600;
             ">
                 {ytd_arrow} {ytd_text}
@@ -300,7 +312,6 @@ with tab1:
     left, right = st.columns([3, 2])
 
     with left:
-        # Stacked Area Chart showing Asset Distribution across month_year
         assets_melted = monthly_df.melt(
             id_vars=["month_year"],
             value_vars=["ending_total_assets", "ending_cash_balance", "CPF", "saving"],
@@ -321,9 +332,9 @@ with tab1:
             title="Total Assets Distribution Over Time (SGD)",
             labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
             color_discrete_map={
-                "Investment Assets": "#10B981",
-                "Broker Cash": "#34D399",
-                "CPF (OA+SA+MA)": "#059669",
+                "Investment Assets": "#1DB954",
+                "Broker Cash": "#4ADE80",
+                "CPF (OA+SA+MA)": "#15803D",
                 "Bank Savings": "#F59E0B",
             },
         )
@@ -348,40 +359,100 @@ with tab1:
             title=f"Asset Allocation ({selected_month_str})",
             color="Category",
             color_discrete_map={
-                "Investment Assets": "#10B981",
-                "Broker Cash": "#34D399",
-                "CPF (OA+SA+MA)": "#059669",
+                "Investment Assets": "#1DB954",
+                "Broker Cash": "#4ADE80",
+                "CPF (OA+SA+MA)": "#15803D",
                 "Bank Savings": "#F59E0B",
             },
         )
         fig_pie.update_traces(
             texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
             textposition="inside",
-            textfont=dict(color="#ECF3F0"),
+            textfont=dict(color="#F5F5F5"),
         )
         fig_pie = style_fig(fig_pie)
         st.plotly_chart(fig_pie, use_container_width=True)
 
-    # Monthly Salary vs. Actual Expense vs. Target Expense Budget
     fig_cf = go.Figure()
     fig_cf.add_trace(go.Bar(
         x=monthly_df["month_year"],
         y=monthly_df["salary"],
         name="Salary",
-        marker_color="#10B981",
+        marker_color="#1DB954",
     ))
     fig_cf.add_trace(go.Bar(
         x=monthly_df["month_year"],
         y=monthly_df["Total_Expense"],
         name="Actual Expense",
-        marker_color="#F43F5E",
+        marker_color="#FB7185",
     ))
     fig_cf.add_trace(go.Scatter(
         x=monthly_df["month_year"],
         y=monthly_df["Target_Expense"],
         name="Target Expense Budget",
-        line=dict(color="#F59E0B", width=2.5, dash="dash"),
+        line=dict(color="#4ADE80", width=2.5, dash="dash"),
     ))
     fig_cf = style_fig(fig_cf)
     fig_cf.update_layout(barmode="group", title="Monthly Salary vs. Actual & Target Expense (SGD)")
     st.plotly_chart(fig_cf, use_container_width=True)
+
+with tab2:
+    fig_perf = go.Figure()
+    if "Cumulative_R" in monthly_df.columns:
+        fig_perf.add_trace(go.Scatter(
+            x=monthly_df["month_year"],
+            y=monthly_df["Cumulative_R"],
+            mode="lines+markers",
+            name="My Portfolio Return",
+            line=dict(color="#1DB954", width=2.5),
+            marker=dict(color="#4ADE80"),
+        ))
+    if "SP500_Cumulative_R" in monthly_df.columns:
+        fig_perf.add_trace(go.Scatter(
+            x=monthly_df["month_year"],
+            y=monthly_df["SP500_Cumulative_R"],
+            mode="lines",
+            name="S&P 500 Return",
+            line=dict(color="#A3A3A3", width=2, dash="dot"),
+        ))
+    fig_perf = style_fig(fig_perf)
+    fig_perf.update_layout(title="Portfolio Time-Weighted Return vs. S&P 500", yaxis_tickformat=".1%")
+    st.plotly_chart(fig_perf, use_container_width=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if {"month_year", "Account_Type", "Cumulative_Amount"}.issubset(cpf_breakdown_df.columns):
+            fig_cpf = px.area(
+                cpf_breakdown_df,
+                x="month_year",
+                y="Cumulative_Amount",
+                color="Account_Type",
+                title="CPF Balance Breakdown Over Time (OA, SA, MA)",
+                labels={"month_year": "Month", "Cumulative_Amount": "Balance (SGD)", "Account_Type": "Account"},
+                color_discrete_map={
+                    "OA": "#1DB954",
+                    "SA": "#4ADE80",
+                    "MA": "#F59E0B",
+                },
+            )
+            fig_cpf = style_fig(fig_cpf)
+            st.plotly_chart(fig_cpf, use_container_width=True)
+
+    with c2:
+        if {"month_year", "Fear_and_Greed_Index"}.issubset(monthly_df.columns):
+            fig_fg = px.area(
+                monthly_df,
+                x="month_year",
+                y="Fear_and_Greed_Index",
+                title="Market Fear & Greed Index",
+                color_discrete_sequence=["#4ADE80"],
+            )
+            fig_fg = style_fig(fig_fg)
+            st.plotly_chart(fig_fg, use_container_width=True)
+
+with tab3:
+    st.subheader("Monthly Total Assets & Summary")
+    st.dataframe(monthly_desc, use_container_width=True)
+    st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
+    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
+
