@@ -866,17 +866,6 @@ with tab4:
                 )
             )
 
-            fig_mo_exp = style_fig(fig_mo_exp)
-            max_mo_y = max(yr_monthly_df["Total_Expense"].max(), yr_monthly_df["Budget_Limit"].max(), 100)
-            fig_mo_exp.update_layout(
-                title=f"Monthly Expenses vs. Budget Limit ({selected_exp_year} • Red = Over Budget)",
-                xaxis_title="Month",
-                yaxis_title="Amount (SGD)",
-                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.18]),
-            )
-            st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
-            st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
-
         # ==========================================
         # ROW 3: Category Spend Bar Chart + YoY % Change Metrics (Inside One Box)
         # ==========================================
@@ -925,7 +914,7 @@ with tab4:
             return "#A3A3A3", "rgba(163, 163, 163, 0.12)"
 
         with st.container(border=True):
-            bar_colors = ["#1DB954" if i < 3 else "#333333" for i in range(len(cat_summary))]
+            bar_colors = ["#FB7185" if i < 3 else "#333333" for i in range(len(cat_summary))]
             fig_cat = go.Figure(
                 go.Bar(
                     x=cat_summary["Category"],
