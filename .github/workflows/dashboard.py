@@ -166,7 +166,7 @@ def load_data():
     cpf_cum_df["month_year"] = pd.to_datetime(cpf_cum_df["month_year"])
     cpf_cum_df["Cumulative_Amount"] = pd.to_numeric(cpf_cum_df["Cumulative_Amount"], errors="coerce").fillna(0.0)
     cpf_cum_df = (
-        cpf_cum_df[cpf_cum_df["month_year"] < current_month_start]
+        cpf_cum_df
         .sort_values("month_year", ascending=True)
         .reset_index(drop=True)
     )
@@ -179,7 +179,7 @@ def load_data():
         .reset_index(drop=True)
     )
     cpf_breakdown_df = (
-        cpf_breakdown_df[cpf_breakdown_df["month_year"] < current_month_start]
+        cpf_breakdown_df
         .sort_values("month_year", ascending=True)
         .reset_index(drop=True)
     )
@@ -1163,39 +1163,36 @@ with tab3:
             )
 
         # ==========================================
-        # ROW 1: Stacked Cumulative CPF Bar Chart (Left) + CON Pie Chart (Right)
+        # ROW 1: CPF Balance Stacked Bar Chart (Left) + CON Pie Chart (Right)
         # ==========================================
         top_cpf_left, top_cpf_right = st.columns([1.75, 1.0])
 
         with top_cpf_left:
             if not cpf_cum_df.empty:
                 cpf_cum_df["Account_Type"] = cpf_cum_df["Account_Type"].astype(str).str.strip().str.upper()
-
-                # Latest completed month OA, MA, SA values
                 latest_cpf_date = cpf_cum_df["month_year"].max()
-                latest_cpf_label = latest_cpf_date.strftime("%b %Y")
-                latest_cpf_rows = cpf_cum_df[cpf_cum_df["month_year"] == latest_cpf_date]
 
-                oa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "OA", "Cumulative_Amount"].sum()
-                ma_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "MA", "Cumulative_Amount"].sum()
-                sa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "SA", "Cumulative_Amount"].sum()
-
-                # Filter stacked bar chart to selected year (defaults to this year: 2026)
                 yr_cpf_cum = cpf_cum_df[cpf_cum_df["month_year"].dt.year == selected_cpf_year].copy()
                 yr_cpf_cum["Month_Label"] = yr_cpf_cum["month_year"].dt.strftime("%b %Y")
 
                 if not yr_cpf_cum.empty:
+                    # Show S$ value inside each segment ONLY for the latest month
+                    yr_cpf_cum["Seg_Label"] = yr_cpf_cum.apply(
+                        lambda r: f"S${r['Cumulative_Amount']:,.0f}"
+                        if r["month_year"] == latest_cpf_date
+                        else "",
+                        axis=1,
+                    )
+
                     fig_cpf_stack = px.bar(
                         yr_cpf_cum,
                         x="Month_Label",
                         y="Cumulative_Amount",
                         color="Account_Type",
                         barmode="stack",
-                        title=(
-                            f"Cumulative CPF Balance ({selected_cpf_year}) • "
-                            f"{latest_cpf_label}: OA S${oa_val:,.0f} | MA S${ma_val:,.0f} | SA S${sa_val:,.0f}"
-                        ),
-                        labels={"Month_Label": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": "Account"},
+                        text="Seg_Label",
+                        title=f"CPF Balance ({selected_cpf_year})",
+                        labels={"Month_Label": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": ""},
                         color_discrete_map={
                             "OA": "#1DB954",
                             "MA": "#F59E0B",
@@ -1204,7 +1201,10 @@ with tab3:
                         category_orders={"Account_Type": ["OA", "MA", "SA"]},
                     )
                     fig_cpf_stack.update_traces(
-                        hovertemplate="%{x} • %{fullData.name}: S$%{y:,.0f}<extra></extra>"
+                        textposition="inside",
+                        insidetextanchor="middle",
+                        textfont=dict(color="#121212", size=11, family="sans-serif", weight="bold"),
+                        hovertemplate="%{x} • %{fullData.name}: S$%{y:,.0f}<extra></extra>",
                     )
 
                     yr_cpf_totals = (
@@ -1225,12 +1225,13 @@ with tab3:
                         )
                     )
 
-                    fig_cpf_stack = style_fig(fig_cpf_stack, height=400)
+                    fig_cpf_stack = style_fig(fig_cpf_stack, height=415)
                     max_cpf_y = yr_cpf_totals["Cumulative_Amount"].max() if not yr_cpf_totals.empty else 100
                     fig_cpf_stack.update_layout(
                         xaxis_title="Month",
                         yaxis_title="Cumulative Balance (SGD)",
-                        margin=dict(t=60, b=30, l=15, r=20),
+                        legend_title_text="",
+                        margin=dict(t=75, b=30, l=15, r=20),
                         legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
                         yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cpf_y * 1.18]),
                     )
@@ -1270,7 +1271,7 @@ with tab3:
                     marker=dict(line=dict(color="#181818", width=2)),
                     hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
                 )
-                fig_con_pie = style_fig(fig_con_pie, height=400)
+                fig_con_pie = style_fig(fig_con_pie, height=415)
                 fig_con_pie.update_layout(
                     showlegend=False,
                     margin=dict(t=60, b=40, l=45, r=45),
@@ -1302,12 +1303,10 @@ with tab3:
                     fill_value=0.0,
                 )
             )
-            # Sort year columns ascending and add All-Time Total column
             year_cols = sorted(code_pivot.columns.tolist())
             code_pivot = code_pivot[year_cols]
             code_pivot["Total"] = code_pivot.sum(axis=1)
 
-            # Format all dollar columns cleanly (e.g., S$3,875 or -S$34,262)
             def fmt_sgd_cell(v):
                 if v == 0:
                     return "—"
