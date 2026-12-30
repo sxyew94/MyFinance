@@ -859,72 +859,132 @@ with tab4:
             )
             st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
 
+              # ==========================================
+        # Category Spend Bar Chart + YoY % Change Metrics (Inside One Box)
         # ==========================================
-        # Category Monthly Spend % Change vs. Last Year
-        # ==========================================
+        cat_summary = (
+            curr_yr_exp.groupby("Category", as_index=False)["Amount"]
+            .sum()
+            .sort_values("Amount", ascending=False)
+            .reset_index(drop=True)
+        )
+        cat_summary = cat_summary[cat_summary["Amount"] > 0].reset_index(drop=True)
+
+        # Compute YoY Monthly Avg % Change per Category
+        yoy_lookup = {}
         if prev_months_count > 0:
             curr_cat_avg = (
                 curr_yr_exp.groupby("Category", as_index=False)["Amount"]
                 .sum()
-                .assign(Curr_Monthly_Avg=lambda d: d["Amount"] / curr_months_count)
-                [["Category", "Curr_Monthly_Avg"]]
+                .assign(Curr_Avg=lambda d: d["Amount"] / curr_months_count)[["Category", "Curr_Avg"]]
             )
             prev_cat_avg = (
                 prev_yr_exp.groupby("Category", as_index=False)["Amount"]
                 .sum()
-                .assign(Prev_Monthly_Avg=lambda d: d["Amount"] / prev_months_count)
-                [["Category", "Prev_Monthly_Avg"]]
+                .assign(Prev_Avg=lambda d: d["Amount"] / prev_months_count)[["Category", "Prev_Avg"]]
             )
-
             cat_yoy = pd.merge(curr_cat_avg, prev_cat_avg, on="Category", how="outer").fillna(0.0)
-            cat_yoy = cat_yoy[(cat_yoy["Curr_Monthly_Avg"] > 0) | (cat_yoy["Prev_Monthly_Avg"] > 0)].copy()
+            for _, r in cat_yoy.iterrows():
+                cat_name = r["Category"]
+                c_avg, p_avg = r["Curr_Avg"], r["Prev_Avg"]
+                if p_avg > 0:
+                    pct = (c_avg - p_avg) / p_avg * 100
+                    yoy_lookup[cat_name] = (pct, f"{pct:+.0f}%", c_avg, p_avg)
+                elif c_avg > 0:
+                    yoy_lookup[cat_name] = (100.0, "New", c_avg, 0.0)
 
-            cat_yoy["Pct_Change"] = cat_yoy.apply(
-                lambda r: ((r["Curr_Monthly_Avg"] - r["Prev_Monthly_Avg"]) / r["Prev_Monthly_Avg"] * 100)
-                if r["Prev_Monthly_Avg"] > 0
-                else (100.0 if r["Curr_Monthly_Avg"] > 0 else 0.0),
-                axis=1,
-            )
-            cat_yoy = cat_yoy.sort_values("Pct_Change", ascending=False).reset_index(drop=True)
+        def get_yoy_style(pct_val, label_str):
+            if label_str == "New":
+                return "#FB7185", "rgba(244, 63, 94, 0.22)"
+            intensity = min(abs(pct_val) / 100.0, 1.0)
+            if pct_val > 0:
+                alpha = 0.12 + 0.33 * intensity
+                text_hex = "#FF4D6D" if intensity > 0.5 else "#FB7185"
+                return text_hex, f"rgba(244, 63, 94, {alpha:.2f})"
+            elif pct_val < 0:
+                alpha = 0.12 + 0.33 * intensity
+                text_hex = "#1ED760" if intensity > 0.5 else "#4ADE80"
+                return text_hex, f"rgba(29, 185, 84, {alpha:.2f})"
+            return "#A3A3A3", "rgba(163, 163, 163, 0.12)"
 
-            yoy_colors = ["#FB7185" if v > 0 else "#4ADE80" for v in cat_yoy["Pct_Change"]]
-            yoy_labels = [
-                "New" if r["Prev_Monthly_Avg"] == 0 and r["Curr_Monthly_Avg"] > 0
-                else f"{r['Pct_Change']:+.1f}%"
-                for _, r in cat_yoy.iterrows()
-            ]
-
-            fig_cat_yoy = go.Figure(
+        with st.container(border=True):
+            bar_colors = ["#1DB954" if i < 3 else "#333333" for i in range(len(cat_summary))]
+            fig_cat = go.Figure(
                 go.Bar(
-                    x=cat_yoy["Category"],
-                    y=cat_yoy["Pct_Change"],
-                    marker_color=yoy_colors,
-                    text=yoy_labels,
+                    x=cat_summary["Category"],
+                    y=cat_summary["Amount"],
+                    marker_color=bar_colors,
+                    text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
                     textposition="outside",
-                    textfont=dict(color="#F5F5F5", size=11),
-                    customdata=cat_yoy[["Curr_Monthly_Avg", "Prev_Monthly_Avg"]],
-                    hovertemplate=(
-                        "%{x}<br>"
-                        f"{selected_exp_year} Avg/Mo: S$%{{customdata[0]:,.0f}}<br>"
-                        f"{selected_exp_year - 1} Avg/Mo: S$%{{customdata[1]:,.0f}}<br>"
-                        "Change: %{y:+.1f}%<extra></extra>"
-                    ),
+                    cliponaxis=False,
+                    textfont=dict(color="#F5F5F5", size=10),
+                    hovertemplate="%{x}: S$%{y:,.0f}<extra></extra>",
                 )
             )
-            fig_cat_yoy = style_fig(fig_cat_yoy)
-            min_pct = min(cat_yoy["Pct_Change"].min(), 0)
-            max_pct = max(cat_yoy["Pct_Change"].max(), 0)
-            pad = max((max_pct - min_pct) * 0.18, 15)
-
-            fig_cat_yoy.update_layout(
-                title=f"Monthly Spend % Change by Category ({selected_exp_year} vs. {selected_exp_year - 1})",
-                xaxis_title="Category",
-                yaxis_title="% Change vs. Last Year",
-                yaxis=dict(ticksuffix="%", tickformat="+.0f", range=[min_pct - pad, max_pct + pad]),
+            fig_cat = style_fig(fig_cat, height=320)
+            max_cat_y = cat_summary["Amount"].max() if not cat_summary.empty else 100
+            fig_cat.update_layout(
+                title=f"Expenses by Category ({selected_exp_year} • Top 3 Highlighted)",
+                xaxis_title="",
+                yaxis_title="Total Spend (SGD)",
+                margin=dict(t=55, b=65, l=15, r=15),
+                xaxis=dict(tickangle=-35, automargin=True),
+                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_y * 1.22]),
             )
-            st.plotly_chart(fig_cat_yoy, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+            st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
+
+            if prev_months_count > 0 and not cat_summary.empty:
+                st.markdown(
+                    f"<div style='color:#A3A3A3; font-size:0.85rem; font-weight:600; margin: 4px 0 10px 4px;'>"
+                    f"Monthly Avg Spend % Change vs. {selected_exp_year - 1}"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+                cols_per_row = 6
+                for start_idx in range(0, len(cat_summary), cols_per_row):
+                    row_slice = cat_summary.iloc[start_idx : start_idx + cols_per_row]
+                    metric_cols = st.columns(cols_per_row)
+                    for col_idx, (_, c_row) in enumerate(row_slice.iterrows()):
+                        c_name = c_row["Category"]
+                        c_amt = c_row["Amount"] / curr_months_count
+                        pct_val, label_str, _, p_avg = yoy_lookup.get(c_name, (0.0, "0%", c_amt, 0.0))
+                        txt_col, bg_col = get_yoy_style(pct_val, label_str)
+                        arrow = "▲" if pct_val > 0 else ("▼" if pct_val < 0 else "•")
+
+                        with metric_cols[col_idx]:
+                            st.markdown(
+                                f"""
+                                <div title="{selected_exp_year}: S${c_amt:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
+                                    background-color: #121212;
+                                    border: 1px solid #2A2A2A;
+                                    border-radius: 8px;
+                                    padding: 8px 10px;
+                                    margin-bottom: 8px;
+                                ">
+                                    <div style="color: #F5F5F5; font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        {c_name}
+                                    </div>
+                                    <div style="color: #A3A3A3; font-size: 0.72rem; margin: 2px 0 5px 0;">
+                                        S${c_amt:,.0f}/mo
+                                    </div>
+                                    <div style="
+                                        display: inline-block;
+                                        background-color: {bg_col};
+                                        color: {txt_col};
+                                        border-radius: 5px;
+                                        padding: 2px 7px;
+                                        font-size: 0.78rem;
+                                        font-weight: 700;
+                                    ">
+                                        {arrow} {label_str}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+            else:
+                st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+
 
         # ==========================================
         # All-Time Cumulative Budget Surplus / Overspend Line Graph (Includes This Month)
