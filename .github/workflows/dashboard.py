@@ -776,8 +776,6 @@ with tab4:
             )
             st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
 
-                    st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
-
         with side_col:
             st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
             for _, row in seg_summary.iterrows():
@@ -824,7 +822,6 @@ with tab4:
                     """,
                     unsafe_allow_html=True,
                 )
-
         # ==========================================
         # Monthly Expense Bar Chart (Includes This Month)
         # ==========================================
