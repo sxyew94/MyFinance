@@ -515,7 +515,7 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "Key Metrics",
 ])
 
-with tab4:
+with tab1:
     if expense_df.empty:
         st.warning("No expense data found in data/processed/gsheet_expense.csv.")
     else:
