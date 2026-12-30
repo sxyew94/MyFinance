@@ -753,7 +753,7 @@ with tab1:
                         marker=dict(color=pt_colors, size=pt_sizes, line=dict(color="#181818", width=1.2)),
                         text=pt_labels,
                         textposition="top left",
-                        textfont=dict(color=latest_color, size=14, family="sans-serif"),
+                        textfont=dict(color=latest_color, size=30, family="sans-serif"),
                         customdata=yr_monthly_df["Monthly_Diff"],
                         hovertemplate="%{x}<br>Monthly Diff: S$%{customdata:+,.0f}<br>All-Time Cumulative: S$%{y:+,.0f}<extra></extra>",
                     )
