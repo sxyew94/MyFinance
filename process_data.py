@@ -441,7 +441,7 @@ saving_monthly = (
     .rename(columns={"Savings": "saving"})
 )
 
-# 4. Ensure merge keys match datetime64[ns] across all tables
+# 4. Ensure merge keys match datetime64[ns] across all monthly tables
 monthly_investment_summary["month_year"] = pd.to_datetime(monthly_investment_summary["month_year"]).astype("datetime64[ns]")
 monthly_expense["month_year"] = pd.to_datetime(monthly_expense["month_year"]).astype("datetime64[ns]")
 
@@ -454,10 +454,31 @@ for df_to_merge in [cpf_monthly_total, salary_monthly, saving_monthly, monthly_e
         how="left",
     )
 
-# Fill missing values with 0 for months without CPF/expense records and sort latest first
-for col in ["CPF", "salary", "saving", "Total_Expense"]:
+# 6. Merge Expense Ratio based on Year
+er_df = expenseratio.copy()
+er_df["Year"] = pd.to_numeric(er_df["Year"], errors="coerce").astype("Int64")
+er_df["Expense_Ratio"] = pd.to_numeric(
+    er_df["Expense Ratio"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+    errors="coerce",
+)
+
+monthly_investment_summary["Year"] = (
+    pd.to_datetime(monthly_investment_summary["month_year"]).dt.year.astype("Int64")
+)
+monthly_investment_summary = pd.merge(
+    monthly_investment_summary,
+    er_df[["Year", "Expense_Ratio"]],
+    on="Year",
+    how="left",
+).drop(columns=["Year"])
+
+# 7. Fill missing values with 0 and sort from latest date first
+for col in ["CPF", "salary", "saving", "Total_Expense", "Expense_Ratio"]:
     if col in monthly_investment_summary.columns:
         monthly_investment_summary[col] = monthly_investment_summary[col].fillna(0.0)
 
 monthly_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
-print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense"]].head())
+
+print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense", "Expense_Ratio"]].head())
+
+
