@@ -169,18 +169,22 @@ title_col, filter_col = st.columns([3, 1])
 with title_col:
     st.markdown(
         """
-        <div style="padding-top: 4px; padding-bottom: 8px;">
-            <div style="color: #ECF3F0; font-size: 3.0rem; font-weight: 1500; line-height: 0.8;">
+        <div style="padding-top: 4px; padding-bottom: 12px;">
+            <div style="font-size: 1.55rem; font-weight: 700; font-style: italic; letter-spacing: -0.5px; margin-bottom: 14px;">
+                <span style="color: #FFFFFF;">XY</span><span style="color: #1DB954;">Finance</span>
+            </div>
+            <div style="color: #FFFFFF; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
                 Overview
             </div>
-            <div style="color: #8FA39A; font-size: 1.0rem; font-weight: 600; margin-top: 4px;">
-                XY Finance
+            <div style="color: #B3B3B3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
+                Track and manage your personal wealth at a glance
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 with filter_col:
+    st.markdown("<div style='height: 46px;'></div>", unsafe_allow_html=True)
     selected_month_str = st.selectbox(
         "Select Month",
         options=month_options,
