@@ -10,12 +10,16 @@ def load_data():
     monthly_df = pd.read_csv("data/processed/monthly_summary.csv")
     cpf_breakdown_df = pd.read_csv("data/processed/summary.csv")
 
+    if "Month_Year" in cpf_breakdown_df.columns and "month_year" not in cpf_breakdown_df.columns:
+        cpf_breakdown_df = cpf_breakdown_df.rename(columns={"Month_Year": "month_year"})
+
     for df in (monthly_df, cpf_breakdown_df):
         if "month_year" in df.columns:
             df["month_year"] = pd.to_datetime(df["month_year"])
 
     monthly_df = monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
-    cpf_breakdown_df = cpf_breakdown_df.sort_values("month_year", ascending=True).reset_index(drop=True)
+    if "month_year" in cpf_breakdown_df.columns:
+        cpf_breakdown_df = cpf_breakdown_df.sort_values("month_year", ascending=True).reset_index(drop=True)
 
     # Ensure numeric columns exist and convert cleanly
     num_cols = [
