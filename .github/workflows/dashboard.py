@@ -887,12 +887,12 @@ with tab4:
         yoy_lookup = {}
         if prev_months_count > 0:
             curr_cat_avg = (
-                curr_yr_exp.groupby("Category", as_index=False)["Amount"]
+                curr_yr_completed.groupby("Category", as_index=False)["Amount"]
                 .sum()
                 .assign(Curr_Avg=lambda d: d["Amount"] / curr_months_count)[["Category", "Curr_Avg"]]
             )
             prev_cat_avg = (
-                prev_yr_exp.groupby("Category", as_index=False)["Amount"]
+                prev_yr_completed.groupby("Category", as_index=False)["Amount"]
                 .sum()
                 .assign(Prev_Avg=lambda d: d["Amount"] / prev_months_count)[["Category", "Prev_Avg"]]
             )
