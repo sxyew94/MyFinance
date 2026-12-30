@@ -498,7 +498,7 @@ with ov_right:
                 texttemplate="%{label}<br>(%{percent})",
                 textposition="outside",
                 textfont=dict(color="#F5F5F5", size=11),
-                outsidetextfont=dict(color="#F5F5F5", size=15),
+                outsidetextfont=dict(color="#F5F5F5", size=11),
                 hovertemplate="%{label}: %{customdata} (%{percent})<extra></extra>",
             )
         )
