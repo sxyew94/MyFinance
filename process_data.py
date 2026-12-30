@@ -481,4 +481,10 @@ monthly_summary = monthly_investment_summary.sort_values("month_year", ascending
 
 print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense", "Expense_Ratio"]].head())
 
+os.makedirs("data/processed", exist_ok=True)
+
+investment_summary.to_csv("data/processed/investment_summary.csv", index=False)
+monthly_summary.to_csv("data/processed/monthly_summary.csv", index=False)
+
+print("Saved investment_summary.csv and monthly_summary.csv to data/processed/")
 
