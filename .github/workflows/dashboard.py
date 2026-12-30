@@ -705,4 +705,9 @@ with tab4:
                 text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
                 textposition="outside",
 
+with tab4:
+    if expense_df.empty:
+        st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
+    else:
+        ...
 
