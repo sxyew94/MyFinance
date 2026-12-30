@@ -169,10 +169,10 @@ with title_col:
     st.markdown(
         """
         <div style="padding-top: 4px; padding-bottom: 8px;">
-            <div style="color: #ECF3F0; font-size: 3.0rem; font-weight: 1500; line-height: 1.2;">
+            <div style="color: #ECF3F0; font-size: 3.0rem; font-weight: 1500; line-height: 0.8;">
                 Overview
             </div>
-            <div style="color: #8FA39A; font-size: 1.5rem; font-weight: 600; margin-top: 4px;">
+            <div style="color: #8FA39A; font-size: 1.0rem; font-weight: 600; margin-top: 4px;">
                 XY Finance
             </div>
         </div>
@@ -256,7 +256,7 @@ with k1:
             <div style="color: #8FA39A; font-size: 0.95rem; font-weight: 500; margin-bottom: 4px;">
                 Assets ({selected_month_str})
             </div>
-            <div style="color: #ECF3F0; font-size: 2.75rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+            <div style="color: #1DB954; font-size: 3.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
                 S${assets_val:,.0f}
             </div>
             <div style="
