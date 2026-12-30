@@ -622,20 +622,21 @@ with tab4:
                 margin=dict(t=55, b=30, l=40, r=20),
             )
 
-        # --- ROW 1: Stacked KPIs (Left) + Monthly Expenses Bar Chart (Right) ---
-        r1_left, r1_right = st.columns([1.1, 2.4])
+              # --- ROW 1: Left Column (2 KPIs + Cumulative Line) | Right Column (Tall Monthly Bar Chart) ---
+        r1_left, r1_right = st.columns([1.15, 2.35])
 
         with r1_left:
+            # 1. KPI 1: Avg Monthly Expense
             st.markdown(
                 f"""
-                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 18px; margin-bottom: 14px;">
+                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;">
                     <div style="color: #A3A3A3; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;">
                         Avg Monthly Expense ({selected_exp_year})
                     </div>
-                    <div style="color: #F5F5F5; font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+                    <div style="color: #F5F5F5; font-size: 2.15rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;">
                         S${curr_avg_monthly:,.0f}
                     </div>
-                    <div style="display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 4px 10px; font-size: 0.82rem; font-weight: 600;">
+                    <div style="display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 3px 9px; font-size: 0.8rem; font-weight: 600;">
                         {exp_arrow} {exp_delta_text}
                     </div>
                 </div>
@@ -643,16 +644,17 @@ with tab4:
                 unsafe_allow_html=True,
             )
 
+            # 2. KPI 2: Total Spend
             st.markdown(
                 f"""
-                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 18px;">
+                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;">
                     <div style="color: #A3A3A3; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;">
                         Total Spend ({selected_exp_year} • {curr_months_count} Months)
                     </div>
-                    <div style="color: #F5F5F5; font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+                    <div style="color: #F5F5F5; font-size: 2.15rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;">
                         S${curr_yr_exp['Amount'].sum():,.0f}
                     </div>
-                    <div style="color: #A3A3A3; font-size: 0.82rem;">
+                    <div style="color: #A3A3A3; font-size: 0.8rem;">
                         Prior Year ({selected_exp_year - 1}) Avg: S${prev_avg_monthly:,.0f} / mo
                     </div>
                 </div>
@@ -660,11 +662,63 @@ with tab4:
                 unsafe_allow_html=True,
             )
 
+            # 3. Cumulative Budget Balance Line Chart (Same Width, Shows Only Latest Month Value)
+            if not yr_monthly_df.empty:
+                latest_cum = yr_monthly_df["Cum_Overspend"].iloc[-1]
+                latest_mo_label = yr_monthly_df["Month_Label"].iloc[-1]
+                latest_color = "#4ADE80" if latest_cum >= 0 else "#FB7185"
+                latest_prefix = "+" if latest_cum > 0 else ("-" if latest_cum < 0 else "")
+                latest_str = f"{latest_prefix}S${abs(latest_cum):,.0f}"
+
+                pt_colors = ["#4ADE80" if v >= 0 else "#FB7185" for v in yr_monthly_df["Cum_Overspend"]]
+                # Show label ONLY on the final (current) month point
+                pt_labels = [""] * (len(yr_monthly_df) - 1) + [latest_str]
+                pt_sizes = [6] * (len(yr_monthly_df) - 1) + [10]
+
+                fig_cum_exp = go.Figure()
+                fig_cum_exp.add_hline(y=0, line_dash="dash", line_color="#A3A3A3", line_width=1.2)
+                fig_cum_exp.add_trace(
+                    go.Scatter(
+                        x=yr_monthly_df["Month_Label"],
+                        y=yr_monthly_df["Cum_Overspend"],
+                        mode="lines+markers+text",
+                        line=dict(color=latest_color, width=2.5),
+                        marker=dict(color=pt_colors, size=pt_sizes, line=dict(color="#181818", width=1.2)),
+                        text=pt_labels,
+                        textposition="top left",
+                        textfont=dict(color=latest_color, size=11, family="sans-serif"),
+                        customdata=yr_monthly_df["Monthly_Diff"],
+                        hovertemplate="%{x}<br>Monthly Diff: S$%{customdata:+,.0f}<br>All-Time Cumulative: S$%{y:+,.0f}<extra></extra>",
+                    )
+                )
+                fig_cum_exp = style_fig(fig_cum_exp, height=235)
+                min_cum = min(yr_monthly_df["Cum_Overspend"].min(), 0)
+                max_cum = max(yr_monthly_df["Cum_Overspend"].max(), 0)
+                cum_pad = max((max_cum - min_cum) * 0.25, 200)
+                fig_cum_exp.update_layout(
+                    title=dict(
+                        text=f"Cumulative Budget ({latest_mo_label}: <span style='color:{latest_color};'>{latest_str}</span>)",
+                        font=dict(size=14),
+                    ),
+                    margin=dict(t=45, b=25, l=10, r=15),
+                    xaxis=dict(tickfont=dict(size=9), nticks=6),
+                    yaxis=dict(tickprefix="S$", tickformat=",.0f", tickfont=dict(size=9), range=[min_cum - cum_pad, max_cum + cum_pad]),
+                    showlegend=False,
+                )
+                st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False})
+
         with r1_right:
             if fig_mo_exp is not None:
+                # Match combined height of KPI 1 (~145px) + KPI 2 (~145px) + Cumulative Chart (235px) + gaps
+                fig_mo_exp.update_layout(
+                    height=565,
+                    margin=dict(t=60, b=30, l=15, r=15),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                )
                 st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
 
         st.write("")
+
         
         # ==========================================
         # Budget (Needs/Wants) x Type (Fix/Variable) Pie + Side Category Breakdown
