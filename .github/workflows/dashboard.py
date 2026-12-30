@@ -208,7 +208,7 @@ def load_data():
 monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df = load_data()
 
 
-    return monthly_df, cpf_breakdown_df, expense_df
+return monthly_df, cpf_breakdown_df, expense_df
 
 monthly_df, cpf_breakdown_df, expense_df = load_data()
 
