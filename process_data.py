@@ -68,6 +68,17 @@ def load_latest_file(keyword: str, sheet_name: str | int | None = 0) -> pd.DataF
     if latest_file.lower().endswith(".csv"):
         return pd.read_csv(latest_file, encoding="utf-8-sig")
     return pd.read_excel(latest_file, sheet_name=sheet_name, engine="openpyxl")
+os.makedirs("data/processed", exist_ok=True)
+
+# Existing exports
+investment_summary.to_csv("data/processed/investment_summary.csv", index=False)
+monthly_investment_summary.to_csv("data/processed/monthly_summary.csv", index=False)
+
+# Export all loaded Google Sheet tabs as CSVs
+for tab_name, tab_df in sheets_dict.items():
+    tab_df.to_csv(f"data/processed/gsheet_{tab_name}.csv", index=False)
+
+print(f"Saved all processed files and {len(sheets_dict)} Google Sheet tabs to data/processed/")
 
 # ==========================================
 # 2. Load CPF Files
