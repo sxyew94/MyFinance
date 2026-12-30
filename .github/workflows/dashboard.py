@@ -39,7 +39,6 @@ def load_data():
     # Total Assets = Ending Total Assets + Ending Cash Balance + Bank Savings + CPF
     monthly_df["Total_Assets"] = (
         monthly_df["ending_total_assets"]
-        + monthly_df["ending_cash_balance"]
         + monthly_df["saving"]
         + monthly_df["CPF"]
     )
