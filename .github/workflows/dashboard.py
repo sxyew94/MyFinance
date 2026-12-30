@@ -106,8 +106,8 @@ def style_fig(fig):
 # ==========================================
 @st.cache_data(ttl=300)
 def load_data():
-    monthly_df = pd.read_csv("data/processed/monthly_investment_summary.csv")
-    cpf_breakdown_df = pd.read_csv("data/processed/cpf_monthly.csv")
+    monthly_df = pd.read_csv("data/processed/monthly_summary.csv")
+    cpf_breakdown_df = pd.read_csv("data/processed/summary.csv")
 
     current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
 
