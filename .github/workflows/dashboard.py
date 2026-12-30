@@ -207,10 +207,6 @@ def load_data():
 
 monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df = load_data()
 
-return monthly_df, cpf_breakdown_df, expense_df
-
-monthly_df, cpf_breakdown_df, expense_df = load_data()
-
 if monthly_df.empty:
     st.warning("No completed historical month data found.")
     st.stop()
