@@ -1125,3 +1125,121 @@ with tab1:
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
+with tab3:
+    if cpf_breakdown_df.empty:
+        st.warning("No CPF data found in data/processed/summary.csv.")
+    else:
+        cpf_df = cpf_breakdown_df.copy()
+        cpf_df["Code"] = cpf_df["Code"].astype(str).str.strip().str.upper()
+        cpf_df["Account_Type"] = cpf_df["Account_Type"].astype(str).str.strip().str.upper()
+        cpf_df["Amount"] = pd.to_numeric(cpf_df["Amount"], errors="coerce").fillna(0.0)
+        cpf_df["Year"] = cpf_df["month_year"].dt.year.astype(int)
+
+        cpf_years = sorted(cpf_df["Year"].unique(), reverse=True)
+        this_year = pd.Timestamp.today().year
+        default_cpf_idx = cpf_years.index(this_year) if this_year in cpf_years else 0
+
+        cpf_head_col, cpf_yr_col = st.columns([3, 1])
+        with cpf_head_col:
+            st.subheader("CPF Breakdown & Activity")
+        with cpf_yr_col:
+            selected_cpf_year = st.selectbox(
+                "CPF Year (Pie Chart)",
+                options=cpf_years,
+                index=default_cpf_idx,
+                key="cpf_year_select",
+            )
+
+    left_cpf, right_cpf = st.columns([1.15, 1.85])
+
+    # ------------------------------------------
+    # Left: Pie Chart of OA, SA, MA when Code == "CON"
+    # ------------------------------------------
+    with left_cpf:
+        con_df = cpf_df[
+            (cpf_df["Code"] == "CON") & (cpf_df["Year"] == selected_cpf_year)
+        ]
+        con_summary = (
+            con_df.groupby("Account_Type", as_index=False)["Amount"]
+            .sum()
+        )
+        con_summary = con_summary[con_summary["Amount"] > 0]
+
+        if not con_summary.empty:
+            fig_con_pie = px.pie(
+                con_summary,
+                names="Account_Type",
+                values="Amount",
+                hole=0.52,
+                title=f"CPF Contributions by Account ({selected_cpf_year} • CON)",
+                color="Account_Type",
+                color_discrete_map={
+                    "OA": "#1DB954",
+                    "SA": "#4ADE80",
+                    "MA": "#F59E0B",
+                },
+            )
+            fig_con_pie.update_traces(
+                texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
+                textposition="outside",
+                textfont=dict(color="#F5F5F5", size=12),
+                outsidetextfont=dict(color="#F5F5F5", size=12),
+                marker=dict(line=dict(color="#181818", width=2)),
+                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+            )
+            fig_con_pie = style_fig(fig_con_pie, height=400)
+            fig_con_pie.update_layout(
+                showlegend=False,
+                margin=dict(t=60, b=40, l=40, r=40),
+            )
+            st.plotly_chart(fig_con_pie, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info(f"No CON contribution records found for {selected_cpf_year}.")
+
+    # ------------------------------------------
+    # Right: Sum of Amount for Each Code by Year (Excluding CON and BAL)
+    # ------------------------------------------
+    with right_cpf:
+        other_codes_df = cpf_df[~cpf_df["Code"].isin(["CON", "BAL"])].copy()
+        code_yr_summary = (
+            other_codes_df.groupby(["Year", "Code"], as_index=False)["Amount"]
+            .sum()
+        )
+        # Keep codes with non-zero movement
+        code_yr_summary = code_yr_summary[code_yr_summary["Amount"] != 0]
+
+        if not code_yr_summary.empty:
+            code_yr_summary["Year_Str"] = code_yr_summary["Year"].astype(str)
+            fig_cpf_codes = px.bar(
+                code_yr_summary,
+                x="Year_Str",
+                y="Amount",
+                color="Code",
+                barmode="group",
+                text=code_yr_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
+                title="Annual CPF Movements by Code (Excluding CON & BAL)",
+                labels={"Year_Str": "Year", "Amount": "Total Amount (SGD)", "Code": "CPF Code"},
+                color_discrete_sequence=["#1DB954", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#4ADE80"],
+            )
+            fig_cpf_codes.update_traces(
+                textposition="outside",
+                cliponaxis=False,
+                textfont=dict(color="#F5F5F5", size=10),
+                hovertemplate="Year %{x} • %{fullData.name}: S$%{y:,.0f}<extra></extra>",
+            )
+            fig_cpf_codes = style_fig(fig_cpf_codes, height=400)
+            min_c = min(code_yr_summary["Amount"].min(), 0)
+            max_c = max(code_yr_summary["Amount"].max(), 0)
+            pad_c = max((max_c - min_c) * 0.18, 200)
+            fig_cpf_codes.update_layout(
+                xaxis_title="Year",
+                yaxis_title="Net Amount (SGD)",
+                margin=dict(t=65, b=35, l=15, r=15),
+                legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[min_c - pad_c, max_c + pad_c]),
+            )
+            st.plotly_chart(fig_cpf_codes, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No non-CON / non-BAL CPF transactions recorded.")
+
+    
