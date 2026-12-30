@@ -11,7 +11,6 @@ st.set_page_config(page_title="XY Finance", layout="wide")
 st.markdown(
     """
     <style>
-    /* App Background */
     .stApp {
         background-color: #0B0F19;
         color: #F1F5F9;
@@ -19,16 +18,12 @@ st.markdown(
     header[data-testid="stHeader"] {
         background-color: #0B0F19;
     }
-
-    /* Headings & Labels */
     h1, h2, h3, h4 {
         color: #F1F5F9 !important;
     }
     p, label, .stMarkdown {
         color: #94A3B8;
     }
-
-    /* Card / Widget Surface with Subtle 1px Border */
     div[data-testid="stMetric"],
     div[data-testid="stPlotlyChart"],
     div[data-testid="stDataFrame"] {
@@ -37,8 +32,6 @@ st.markdown(
         border-radius: 12px;
         padding: 16px;
     }
-
-    /* KPI Text & Delta Colors */
     div[data-testid="stMetricLabel"] p {
         color: #94A3B8 !important;
         font-size: 0.9rem;
@@ -50,16 +43,12 @@ st.markdown(
     div[data-testid="stMetricDelta"] svg {
         fill: currentColor;
     }
-
-    /* Selectbox Styling */
     div[data-baseweb="select"] > div {
         background-color: #131A2A !important;
         border: 1px solid #232E42 !important;
         color: #F1F5F9 !important;
         border-radius: 8px;
     }
-
-    /* Tabs Styling */
     button[data-baseweb="tab"] {
         color: #94A3B8 !important;
         font-weight: 600;
@@ -68,8 +57,6 @@ st.markdown(
         color: #38BDF8 !important;
         border-bottom-color: #38BDF8 !important;
     }
-
-    /* Subtle Border / Divider */
     hr {
         border-color: #232E42 !important;
     }
@@ -131,7 +118,6 @@ def load_data():
             monthly_df[col] = 0.0
         monthly_df[col] = pd.to_numeric(monthly_df[col], errors="coerce").fillna(0.0)
 
-    # Total Assets = Ending Total Assets + Ending Cash Balance + Bank Savings + CPF
     monthly_df["Total_Assets"] = (
         monthly_df["ending_total_assets"]
         + monthly_df["ending_cash_balance"]
@@ -199,7 +185,7 @@ def fmt_ytd_delta(curr_v, base_v):
     return f"-S${abs(diff):,.2f} ({pct:.1f}% YTD vs {ytd_base_label})"
 
 # ==========================================
-# Top KPI Cards (Original 4 Cards with YTD Deltas)
+# Top KPI Cards (4 Cards with YTD Deltas)
 # ==========================================
 assets_val = curr_row["Total_Assets"]
 base_assets = ytd_base_row["Total_Assets"]
@@ -305,3 +291,10 @@ with tab1:
         marker_color="#F43F5E",
     ))
     fig_cf.add_trace(go.Scatter(
+        x=monthly_df["month_year"],
+        y=monthly_df["Target_Expense"],
+        name="Target Expense Budget",
+        line=dict(color="#F59E0B", width=2.5, dash="dash"),
+    ))
+    fig_cf = style_fig(fig_cf)
+    fig_cf.update_layout(barmode="group", title="Monthly Salary vs. Actual & Target Expense (SGD)")
