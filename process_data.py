@@ -182,6 +182,7 @@ melted_cpf_df = cpf_df.melt(
     var_name='Account_Type',
     value_name='Amount'
 )
+print('melted_cpf_df)
 # 1. Clean and convert the 'Amount' column to numeric floats
 melted_cpf_df["Amount"] = pd.to_numeric(
     melted_cpf_df["Amount"].astype(str).str.replace(r'[^\d\.-]', '', regex=True),
