@@ -727,3 +727,123 @@ with tab4:
         )
         st.plotly_chart(fig_cat, use_container_width=True)
 
+        # ==========================================
+        # Monthly Expense Bar Chart (Red if > Expense_Ratio * salary, else Green)
+        # ==========================================
+        yr_monthly_df = monthly_df[monthly_df["month_year"].dt.year == selected_exp_year].copy()
+        yr_monthly_df = yr_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
+
+        if not yr_monthly_df.empty:
+            yr_monthly_df["Budget_Limit"] = yr_monthly_df["Expense_Ratio"] * yr_monthly_df["salary"]
+            yr_monthly_df["Month_Label"] = yr_monthly_df["month_year"].dt.strftime("%b %Y")
+            month_bar_colors = [
+                "#FB7185" if row["Total_Expense"] > row["Budget_Limit"] else "#1DB954"
+                for _, row in yr_monthly_df.iterrows()
+            ]
+
+            fig_mo_exp = go.Figure()
+            fig_mo_exp.add_trace(
+                go.Bar(
+                    x=yr_monthly_df["Month_Label"],
+                    y=yr_monthly_df["Total_Expense"],
+                    name="Actual Expense",
+                    marker_color=month_bar_colors,
+                    text=yr_monthly_df["Total_Expense"].apply(lambda v: f"S${v:,.0f}"),
+                    textposition="outside",
+                    textfont=dict(color="#F5F5F5", size=11),
+                    customdata=yr_monthly_df["Budget_Limit"],
+                    hovertemplate=(
+                        "%{x}<br>"
+                        "Actual Expense: S$%{y:,.0f}<br>"
+                        "Budget Limit (Salary × Ratio): S$%{customdata:,.0f}<extra></extra>"
+                    ),
+                )
+            )
+            fig_mo_exp.add_trace(
+                go.Scatter(
+                    x=yr_monthly_df["Month_Label"],
+                    y=yr_monthly_df["Budget_Limit"],
+                    name="Budget Limit (Salary × Expense Ratio)",
+                    mode="lines+markers",
+                    line=dict(color="#F59E0B", width=2, dash="dash"),
+                    marker=dict(color="#F59E0B", size=6),
+                    hovertemplate="%{x} Budget Limit: S$%{y:,.0f}<extra></extra>",
+                )
+            )
+
+            fig_mo_exp = style_fig(fig_mo_exp)
+            max_mo_y = max(yr_monthly_df["Total_Expense"].max(), yr_monthly_df["Budget_Limit"].max(), 100)
+            fig_mo_exp.update_layout(
+                title=f"Monthly Expenses vs. Budget Limit ({selected_exp_year} • Red = Over Budget)",
+                xaxis_title="Month",
+                yaxis_title="Amount (SGD)",
+                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.18]),
+            )
+            st.plotly_chart(fig_mo_exp, use_container_width=True)
+
+        # ==========================================
+        # Category Monthly Spend % Change vs. Last Year
+        # ==========================================
+        if prev_months_count > 0:
+            curr_cat_avg = (
+                curr_yr_exp.groupby("Category", as_index=False)["Amount"]
+                .sum()
+                .assign(Curr_Monthly_Avg=lambda d: d["Amount"] / curr_months_count)
+                [["Category", "Curr_Monthly_Avg"]]
+            )
+            prev_cat_avg = (
+                prev_yr_exp.groupby("Category", as_index=False)["Amount"]
+                .sum()
+                .assign(Prev_Monthly_Avg=lambda d: d["Amount"] / prev_months_count)
+                [["Category", "Prev_Monthly_Avg"]]
+            )
+
+            cat_yoy = pd.merge(curr_cat_avg, prev_cat_avg, on="Category", how="outer").fillna(0.0)
+            cat_yoy = cat_yoy[(cat_yoy["Curr_Monthly_Avg"] > 0) | (cat_yoy["Prev_Monthly_Avg"] > 0)].copy()
+
+            cat_yoy["Pct_Change"] = cat_yoy.apply(
+                lambda r: ((r["Curr_Monthly_Avg"] - r["Prev_Monthly_Avg"]) / r["Prev_Monthly_Avg"] * 100)
+                if r["Prev_Monthly_Avg"] > 0
+                else (100.0 if r["Curr_Monthly_Avg"] > 0 else 0.0),
+                axis=1,
+            )
+            cat_yoy = cat_yoy.sort_values("Pct_Change", ascending=False).reset_index(drop=True)
+
+            yoy_colors = ["#FB7185" if v > 0 else "#4ADE80" for v in cat_yoy["Pct_Change"]]
+            yoy_labels = [
+                "New" if r["Prev_Monthly_Avg"] == 0 and r["Curr_Monthly_Avg"] > 0
+                else f"{r['Pct_Change']:+.1f}%"
+                for _, r in cat_yoy.iterrows()
+            ]
+
+            fig_cat_yoy = go.Figure(
+                go.Bar(
+                    x=cat_yoy["Category"],
+                    y=cat_yoy["Pct_Change"],
+                    marker_color=yoy_colors,
+                    text=yoy_labels,
+                    textposition="outside",
+                    textfont=dict(color="#F5F5F5", size=11),
+                    customdata=cat_yoy[["Curr_Monthly_Avg", "Prev_Monthly_Avg"]],
+                    hovertemplate=(
+                        "%{x}<br>"
+                        f"{selected_exp_year} Avg/Mo: S$%{{customdata[0]:,.0f}}<br>"
+                        f"{selected_exp_year - 1} Avg/Mo: S$%{{customdata[1]:,.0f}}<br>"
+                        "Change: %{y:+.1f}%<extra></extra>"
+                    ),
+                )
+            )
+            fig_cat_yoy = style_fig(fig_cat_yoy)
+            min_pct = min(cat_yoy["Pct_Change"].min(), 0)
+            max_pct = max(cat_yoy["Pct_Change"].max(), 0)
+            pad = max((max_pct - min_pct) * 0.18, 15)
+
+            fig_cat_yoy.update_layout(
+                title=f"Monthly Spend % Change by Category ({selected_exp_year} vs. {selected_exp_year - 1})",
+                xaxis_title="Category",
+                yaxis_title="% Change vs. Last Year",
+                yaxis=dict(ticksuffix="%", tickformat="+.0f", range=[min_pct - pad, max_pct + pad]),
+            )
+            st.plotly_chart(fig_cat_yoy, use_container_width=True)
+        else:
+            st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
