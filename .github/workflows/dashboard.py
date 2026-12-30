@@ -700,14 +700,14 @@ with tab4:
                         hovertemplate="%{x}<br>Monthly Diff: S$%{customdata:+,.0f}<br>All-Time Cumulative: S$%{y:+,.0f}<extra></extra>",
                     )
                 )
-                fig_cum_exp = style_fig(fig_cum_exp, height=235)
+                fig_cum_exp = style_fig(fig_cum_exp, height=260)
                 min_cum = min(yr_monthly_df["Cum_Overspend"].min(), 0)
                 max_cum = max(yr_monthly_df["Cum_Overspend"].max(), 0)
                 cum_pad = max((max_cum - min_cum) * 0.25, 200)
                 fig_cum_exp.update_layout(
                     title=dict(
                         text=f"Cumulative Budget ({latest_mo_label}: <span style='color:{latest_color};'>{latest_str}</span>)",
-                        font=dict(size=14),
+                        font=dict(size=30),
                     ),
                     margin=dict(t=45, b=25, l=10, r=15),
                     xaxis=dict(tickfont=dict(size=9), nticks=6),
