@@ -1239,7 +1239,7 @@ with tab3:
                 else:
                     st.info(f"No cumulative CPF records found for {selected_cpf_year}.")
 
-        with top_cpf_right:
+                with top_cpf_right:
             con_df = cpf_df[
                 (cpf_df["Code"] == "CON") & (cpf_df["Year"] == selected_cpf_year)
             ]
@@ -1250,72 +1250,74 @@ with tab3:
             con_summary = con_summary[con_summary["Amount"] > 0]
 
             if not con_summary.empty:
-                fig_con_pie = px.pie(
-                    con_summary,
-                    names="Account_Type",
-                    values="Amount",
-                    hole=0.52,
-                    title=f"CPF Contributions ({selected_cpf_year} • CON)",
-                    color="Account_Type",
-                    color_discrete_map={
-                        "OA": "#1DB954",
-                        "MA": "#38BDF8",
-                        "SA": "#FB7185",
-                    },
-                )
-                fig_con_pie.update_traces(
-                    texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
-                    textposition="outside",
-                    textfont=dict(color="#F5F5F5", size=11),
-                    outsidetextfont=dict(color="#F5F5F5", size=11),
-                    marker=dict(line=dict(color="#181818", width=2)),
-                    hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
-                )
-                fig_con_pie = style_fig(fig_con_pie, height=415)
-                fig_con_pie.update_layout(
-                    showlegend=False,
-                    margin=dict(t=60, b=40, l=45, r=45),
-                )
-                st.plotly_chart(fig_con_pie, use_container_width=True, config={"displayModeBar": False})
+                total_con = con_summary["Amount"].sum()
+                acc_colors = {
+                    "OA": "#1DB954",
+                    "MA": "#38BDF8",
+                    "SA": "#FB7185",
+                }
+                acc_amounts = dict(zip(con_summary["Account_Type"], con_summary["Amount"]))
+
+                with st.container(border=True):
+                    fig_con_pie = px.pie(
+                        con_summary,
+                        names="Account_Type",
+                        values="Amount",
+                        hole=0.55,
+                        title=f"CPF Contributions ({selected_cpf_year} • CON)",
+                        color="Account_Type",
+                        color_discrete_map=acc_colors,
+                    )
+                    fig_con_pie.update_traces(
+                        textinfo="none",
+                        marker=dict(line=dict(color="#181818", width=2)),
+                        hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+                    )
+                    fig_con_pie = style_fig(fig_con_pie, height=285)
+                    fig_con_pie.update_layout(
+                        showlegend=False,
+                        margin=dict(t=55, b=10, l=20, r=20),
+                        annotations=[
+                            dict(
+                                text=f"<b>S${total_con:,.0f}</b><br><span style='font-size:11px;color:#A3A3A3;'>Total CON</span>",
+                                x=0.5,
+                                y=0.5,
+                                font=dict(size=16, color="#F5F5F5"),
+                                showarrow=False,
+                            )
+                        ],
+                    )
+                    st.plotly_chart(fig_con_pie, use_container_width=True, config={"displayModeBar": False})
+
+                    # 3 Account Contribution Metrics (OA, MA, SA) Directly Below in Same Box
+                    m_cols = st.columns(3)
+                    for idx, acc in enumerate(["OA", "MA", "SA"]):
+                        amt = acc_amounts.get(acc, 0.0)
+                        pct = (amt / total_con * 100) if total_con > 0 else 0.0
+                        dot_c = acc_colors[acc]
+                        with m_cols[idx]:
+                            st.markdown(
+                                f"""
+                                <div style="
+                                    background-color: #121212;
+                                    border: 1px solid #2A2A2A;
+                                    border-top: 3px solid {dot_c};
+                                    border-radius: 8px;
+                                    padding: 8px 10px;
+                                    text-align: center;
+                                ">
+                                    <div style="color: #A3A3A3; font-size: 0.78rem; font-weight: 700;">
+                                        {acc}
+                                    </div>
+                                    <div style="color: #F5F5F5; font-size: 0.98rem; font-weight: 800; margin: 2px 0;">
+                                        S${amt:,.0f}
+                                    </div>
+                                    <div style="color: {dot_c}; font-size: 0.75rem; font-weight: 600;">
+                                        {pct:.1f}%
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
             else:
                 st.info(f"No CON contribution records found for {selected_cpf_year}.")
-
-        st.write("")
-
-        # ==========================================
-        # ROW 2: Annual CPF Movements by Code Table (Excluding CON & BAL)
-        # ==========================================
-        st.markdown(
-            "<div style='color:#F5F5F5; font-size:1.1rem; font-weight:700; margin: 4px 0 10px 2px;'>"
-            "Annual CPF Movements by Code (Excluding CON & BAL)"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-
-        other_codes_df = cpf_df[~cpf_df["Code"].isin(["CON", "BAL"])].copy()
-        if not other_codes_df.empty:
-            code_pivot = (
-                other_codes_df.pivot_table(
-                    index="Code",
-                    columns="Year",
-                    values="Amount",
-                    aggfunc="sum",
-                    fill_value=0.0,
-                )
-            )
-            year_cols = sorted(code_pivot.columns.tolist())
-            code_pivot = code_pivot[year_cols]
-            code_pivot["Total"] = code_pivot.sum(axis=1)
-
-            def fmt_sgd_cell(v):
-                if v == 0:
-                    return "—"
-                return f"S${v:,.0f}" if v > 0 else f"-S${abs(v):,.0f}"
-
-            formatted_pivot = code_pivot.map(fmt_sgd_cell)
-            formatted_pivot.columns = [str(c) for c in formatted_pivot.columns]
-            formatted_pivot.index.name = "CPF Code"
-
-            st.dataframe(formatted_pivot, use_container_width=True)
-        else:
-            st.info("No non-CON / non-BAL CPF transactions recorded.")
