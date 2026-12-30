@@ -522,9 +522,9 @@ with tab2:
 
 with tab3:
     st.subheader("Monthly Total Assets & Summary")
-    st.dataframe(monthly_desc, use_container_width=True, config={"displayModeBar": False})
+    st.dataframe(monthly_desc, use_container_width=True)
     st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
-    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True, config={"displayModeBar": False})
+    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
 
 with tab4:
     if expense_df.empty:
