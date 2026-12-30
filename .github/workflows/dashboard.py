@@ -1195,8 +1195,8 @@ with tab3:
                         labels={"Month_Label": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": ""},
                         color_discrete_map={
                             "OA": "#1DB954",
-                            "MA": "#F59E0B",
-                            "SA": "#4ADE80",
+                            "MA": "#38BDF8",
+                            "SA": "#FB7185",
                         },
                         category_orders={"Account_Type": ["OA", "MA", "SA"]},
                     )
@@ -1259,8 +1259,8 @@ with tab3:
                     color="Account_Type",
                     color_discrete_map={
                         "OA": "#1DB954",
-                        "MA": "#F59E0B",
-                        "SA": "#4ADE80",
+                        "MA": "#38BDF8",
+                        "SA": "#FB7185",
                     },
                 )
                 fig_con_pie.update_traces(
@@ -1287,7 +1287,7 @@ with tab3:
         # ==========================================
         st.markdown(
             "<div style='color:#F5F5F5; font-size:1.1rem; font-weight:700; margin: 4px 0 10px 2px;'>"
-            "Annual CPF Movements"
+            "Annual CPF Movements by Code (Excluding CON & BAL)"
             "</div>",
             unsafe_allow_html=True,
         )
