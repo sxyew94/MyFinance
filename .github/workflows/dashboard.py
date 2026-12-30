@@ -479,6 +479,11 @@ with tab2:
             st.plotly_chart(fig_fg, use_container_width=True)
 
 with tab3:
+    st.subheader("Monthly Total Assets & Summary")
+    st.dataframe(monthly_desc, use_container_width=True)
+    st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
+    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
+
 with tab4:
     if expense_df.empty:
         st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
@@ -602,7 +607,6 @@ with tab4:
         total_yr_spend = seg_summary["Amount"].sum()
         seg_summary["Pct"] = (seg_summary["Amount"] / total_yr_spend * 100) if total_yr_spend > 0 else 0.0
 
-        # Map each Segment to its active Categories (sorted by spend)
         seg_categories = {}
         for seg_name, grp in curr_yr_exp[curr_yr_exp["Amount"] > 0].groupby("Segment"):
             cats = grp.groupby("Category")["Amount"].sum().sort_values(ascending=False).index.tolist()
@@ -694,20 +698,8 @@ with tab4:
         )
         cat_summary = cat_summary[cat_summary["Amount"] > 0].reset_index(drop=True)
 
-        # Top 3 get vibrant Spotify Green (#1DB954); remaining get subtle neutral charcoal (#333333)
         bar_colors = ["#1DB954" if i < 3 else "#333333" for i in range(len(cat_summary))]
 
-        fig_cat = go.Figure(
-            go.Bar(
-                x=cat_summary["Category"],
-                y=cat_summary["Amount"],
-                marker_color=bar_colors,
-                text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
-                textposition="outside",
-
-with tab4:
-    if expense_df.empty:
-        st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
         fig_cat = go.Figure(
             go.Bar(
                 x=cat_summary["Category"],
