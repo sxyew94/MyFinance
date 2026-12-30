@@ -216,8 +216,8 @@ def fmt_ytd_delta(curr_v, base_v):
     diff = curr_v - base_v
     pct = (diff / base_v * 100) if base_v != 0 else 0.0
     if diff >= 0:
-        return f"S${diff:,.2f} (+{pct:.1f}% YTD vs {ytd_base_label})"
-    return f"-S${abs(diff):,.2f} ({pct:.1f}% YTD vs {ytd_base_label})"
+        return f"S${diff:,.0f} (+{pct:.1f}% YTD vs {ytd_base_label})"
+    return f"-S${abs(diff):,.0f} ({pct:.1f}% YTD vs {ytd_base_label})"
 
 # ==========================================
 # Top KPIs: Borderless Larger Assets + 3 Elevated Cards (Investments Excludes Broker Cash)
@@ -231,12 +231,12 @@ if assets_diff >= 0:
     ytd_color = "#10B981"
     ytd_bg = "rgba(16, 185, 129, 0.14)"
     ytd_arrow = "▲"
-    ytd_text = f"+S${assets_diff:,.2f} (+{assets_pct:.1f}% YTD vs {ytd_base_label})"
+    ytd_text = f"+S${assets_diff:,.0f} (+{assets_pct:.1f}% YTD vs {ytd_base_label})"
 else:
     ytd_color = "#F43F5E"
     ytd_bg = "rgba(244, 63, 94, 0.14)"
     ytd_arrow = "▼"
-    ytd_text = f"-S${abs(assets_diff):,.2f} ({assets_pct:.1f}% YTD vs {ytd_base_label})"
+    ytd_text = f"-S${abs(assets_diff):,.0f} ({assets_pct:.1f}% YTD vs {ytd_base_label})"
 
 inv_val = curr_row["ending_total_assets"]
 base_inv = ytd_base_row["ending_total_assets"]
@@ -257,7 +257,7 @@ with k1:
                 Assets ({selected_month_str})
             </div>
             <div style="color: #ECF3F0; font-size: 2.75rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
-                S${assets_val:,.2f}
+                S${assets_val:,.0f}
             </div>
             <div style="
                 display: inline-block;
@@ -276,13 +276,13 @@ with k1:
     )
 
 with k2:
-    st.metric(f"Investments ({selected_month_str})", f"S${inv_val:,.2f}", fmt_ytd_delta(inv_val, base_inv))
+    st.metric(f"Investments ({selected_month_str})", f"S${inv_val:,.0f}", fmt_ytd_delta(inv_val, base_inv))
 
 with k3:
-    st.metric(f"CPF ({selected_month_str})", f"S${cpf_val:,.2f}", fmt_ytd_delta(cpf_val, base_cpf))
+    st.metric(f"CPF ({selected_month_str})", f"S${cpf_val:,.0f}", fmt_ytd_delta(cpf_val, base_cpf))
 
 with k4:
-    st.metric(f"Savings ({selected_month_str})", f"S${sav_val:,.2f}", fmt_ytd_delta(sav_val, base_sav))
+    st.metric(f"Savings ({selected_month_str})", f"S${sav_val:,.0f}", fmt_ytd_delta(sav_val, base_sav))
 
 st.divider()
 
