@@ -460,7 +460,7 @@ with tab1:
                 hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
             )
             fig_pie = style_fig(fig_pie)
-            st.plotly_chart(fig_pie, use_container_width=True, config={"displayModeBar": False}), config={"displayModeBar": False}))
+            st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info(f"No CPF contribution (CON) entries recorded for {selected_month_str}.")
 
