@@ -577,17 +577,19 @@ with tab4:
             exp_arrow = "▼"
             exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:.1f}% vs {selected_exp_year - 1})"
 
-             # Build Monthly Expense Bar Chart first so it can sit in Row 1
+           # 1. Build Monthly Expense & Cumulative Data FIRST so Row 1 can use them
         yr_monthly_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == selected_exp_year].copy()
         yr_monthly_df = yr_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
 
         fig_mo_exp = None
         if not yr_monthly_df.empty:
+            yr_monthly_df["Budget_Limit"] = yr_monthly_df["Expense_Ratio"] * yr_monthly_df["salary"]
             yr_monthly_df["Month_Label"] = yr_monthly_df["month_year"].dt.strftime("%b %Y")
             month_bar_colors = [
                 "#FB7185" if row["Total_Expense"] > row["Budget_Limit"] else "#1DB954"
                 for _, row in yr_monthly_df.iterrows()
             ]
+
             fig_mo_exp = go.Figure()
             fig_mo_exp.add_trace(
                 go.Bar(
@@ -597,36 +599,44 @@ with tab4:
                     marker_color=month_bar_colors,
                     text=yr_monthly_df["Total_Expense"].apply(lambda v: f"S${v:,.0f}"),
                     textposition="outside",
-                    textfont=dict(color="#F5F5F5", size=10),
+                    textfont=dict(color="#F5F5F5", size=11),
                     customdata=yr_monthly_df["Budget_Limit"],
-                    hovertemplate="%{x}<br>Actual: S$%{y:,.0f}<br>Budget: S$%{customdata:,.0f}<extra></extra>",
+                    hovertemplate=(
+                        "%{x}<br>"
+                        "Actual Expense: S$%{y:,.0f}<br>"
+                        "Budget Limit (Salary × Ratio): S$%{customdata:,.0f}<extra></extra>"
+                    ),
                 )
             )
             fig_mo_exp.add_trace(
                 go.Scatter(
                     x=yr_monthly_df["Month_Label"],
                     y=yr_monthly_df["Budget_Limit"],
-                    name="Budget Limit",
+                    name="Budget Limit (Salary × Expense Ratio)",
                     mode="lines+markers",
                     line=dict(color="#F59E0B", width=2, dash="dash"),
-                    marker=dict(color="#F59E0B", size=5),
+                    marker=dict(color="#F59E0B", size=6),
+                    hovertemplate="%{x} Budget Limit: S$%{y:,.0f}<extra></extra>",
                 )
             )
-            fig_mo_exp = style_fig(fig_mo_exp)
+            fig_mo_exp = style_fig(fig_mo_exp, height=565)
             max_mo_y = max(yr_monthly_df["Total_Expense"].max(), yr_monthly_df["Budget_Limit"].max(), 100)
             fig_mo_exp.update_layout(
-                title=f"Monthly Expenses vs. Budget ({selected_exp_year})",
-                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.2]),
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                height=315,
-                margin=dict(t=55, b=30, l=40, r=20),
+                title=f"Monthly Expenses vs. Budget Limit ({selected_exp_year} • Red = Over Budget)",
+                xaxis_title="Month",
+                yaxis_title="Amount (SGD)",
+                margin=dict(t=60, b=30, l=15, r=15),
+                legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.18]),
             )
 
-              # --- ROW 1: Left Column (2 KPIs + Cumulative Line) | Right Column (Tall Monthly Bar Chart) ---
+        # ==========================================
+        # ROW 1: Left Column (2 KPIs + Cumulative Line) | Right Column (Tall Monthly Bar Chart)
+        # ==========================================
         r1_left, r1_right = st.columns([1.15, 2.35])
 
         with r1_left:
-            # 1. KPI 1: Avg Monthly Expense
+            # KPI 1: Avg Monthly Expense
             st.markdown(
                 f"""
                 <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;">
@@ -644,7 +654,7 @@ with tab4:
                 unsafe_allow_html=True,
             )
 
-            # 2. KPI 2: Total Spend
+            # KPI 2: Total Spend
             st.markdown(
                 f"""
                 <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;">
@@ -662,7 +672,7 @@ with tab4:
                 unsafe_allow_html=True,
             )
 
-            # 3. Cumulative Budget Balance Line Chart (Same Width, Shows Only Latest Month Value)
+            # Cumulative Budget Balance Line Chart (Same Width, Shows Only Latest Month Value)
             if not yr_monthly_df.empty:
                 latest_cum = yr_monthly_df["Cum_Overspend"].iloc[-1]
                 latest_mo_label = yr_monthly_df["Month_Label"].iloc[-1]
@@ -671,7 +681,6 @@ with tab4:
                 latest_str = f"{latest_prefix}S${abs(latest_cum):,.0f}"
 
                 pt_colors = ["#4ADE80" if v >= 0 else "#FB7185" for v in yr_monthly_df["Cum_Overspend"]]
-                # Show label ONLY on the final (current) month point
                 pt_labels = [""] * (len(yr_monthly_df) - 1) + [latest_str]
                 pt_sizes = [6] * (len(yr_monthly_df) - 1) + [10]
 
@@ -709,19 +718,12 @@ with tab4:
 
         with r1_right:
             if fig_mo_exp is not None:
-                # Match combined height of KPI 1 (~145px) + KPI 2 (~145px) + Cumulative Chart (235px) + gaps
-                fig_mo_exp.update_layout(
-                    height=565,
-                    margin=dict(t=60, b=30, l=15, r=15),
-                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-                )
                 st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
 
         st.write("")
 
-        
         # ==========================================
-        # Budget (Needs/Wants) x Type (Fix/Variable) Pie + Side Category Breakdown
+        # ROW 2: Budget (Needs/Wants) x Type (Fix/Variable) Pie + Side Category Breakdown
         # ==========================================
         curr_yr_exp["Budget_Clean"] = curr_yr_exp["Budget"].astype(str).str.strip().str.title()
         curr_yr_exp["Type_Clean"] = curr_yr_exp["Type"].astype(str).str.strip().str.title()
@@ -764,63 +766,6 @@ with tab4:
                 textposition="outside",
                 textfont=dict(color="#F5F5F5", size=12),
                 outsidetextfont=dict(color="#F5F5F5", size=12),
-                marker=dict(line=dict(color="#181818", width=2)),
-                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
-            )
-            fig_seg = style_fig(fig_seg)
-            fig_seg.update_layout(
-                showlegend=False,
-                height=420,
-                margin=dict(t=60, b=40, l=40, r=40),
-            )
-            st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
-
-        with side_col:
-            st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-            for _, row in seg_summary.iterrows():
-                seg_label = row["Segment"]
-                pct_val = row["Pct"]
-                amt_val = row["Amount"]
-                dot_color = seg_color_map.get(seg_label, "#1DB954")
-                cat_list_str = seg_categories.get(seg_label, "No spend recorded")
-
-                st.markdown(
-                    f"""
-                    <div style="
-                        background-color: #181818;
-                        border: 1px solid #2A2A2A;
-                        border-radius: 12px;
-                        padding: 12px 16px;
-                        margin-bottom: 10px;
-                        display: flex;
-                        align-items: center;
-                        gap: 16px;
-                    ">
-                        <div style="
-                            min-width: 68px;
-                            text-align: center;
-                            border-left: 4px solid {dot_color};
-                            padding-left: 10px;
-                        ">
-                            <div style="color: #F5F5F5; font-size: 1.45rem; font-weight: 800; line-height: 1.1;">
-                                {pct_val:.0f}%
-                            </div>
-                            <div style="color: #A3A3A3; font-size: 0.8rem; margin-top: 2px;">
-                                S${amt_val:,.0f}
-                            </div>
-                        </div>
-                        <div>
-                            <div style="color: #F5F5F5; font-size: 1rem; font-weight: 700; margin-bottom: 3px;">
-                                {seg_label}
-                            </div>
-                            <div style="color: #A3A3A3; font-size: 0.85rem; line-height: 1.35;">
-                                {cat_list_str}
-                            </div>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
 
         # ==========================================
         # Category Bar Chart (Most -> Least, Top 3 Highlighted in Bold Green)
