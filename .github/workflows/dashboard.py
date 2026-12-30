@@ -367,59 +367,47 @@ with tab1:
         st.plotly_chart(fig_assets, use_container_width=True)
 
     with right:
-        alloc_df = pd.DataFrame({
-            "Category": ["Investment Assets", "Broker Cash", "CPF (OA+SA+MA)", "Bank Savings"],
-            "Amount": [
-                max(curr_row["ending_total_assets"], 0.0),
-                max(curr_row["ending_cash_balance"], 0.0),
-                max(curr_row["CPF"], 0.0),
-                max(curr_row["saving"], 0.0),
-            ],
-        })
-        fig_pie = px.pie(
-            alloc_df,
-            names="Category",
-            values="Amount",
-            hole=0.55,
-            title=f"Asset Allocation ({selected_month_str})",
-            color="Category",
-            color_discrete_map={
-                "Investment Assets": "#1DB954",
-                "Broker Cash": "#4ADE80",
-                "CPF (OA+SA+MA)": "#15803D",
-                "Bank Savings": "#F59E0B",
-            },
-        )
-        fig_pie.update_traces(
-            texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
-            textposition="inside",
-            textfont=dict(color="#F5F5F5"),
-        )
-        fig_pie = style_fig(fig_pie)
-        st.plotly_chart(fig_pie, use_container_width=True)
+        # Filter summary.csv for CPF Contributions (Code == 'CON') in the selected month
+        cpf_month_df = cpf_breakdown_df[
+            cpf_breakdown_df["month_year"] == curr_date
+        ].copy()
 
-    fig_cf = go.Figure()
-    fig_cf.add_trace(go.Bar(
-        x=monthly_df["month_year"],
-        y=monthly_df["salary"],
-        name="Salary",
-        marker_color="#1DB954",
-    ))
-    fig_cf.add_trace(go.Bar(
-        x=monthly_df["month_year"],
-        y=monthly_df["Total_Expense"],
-        name="Actual Expense",
-        marker_color="#FB7185",
-    ))
-    fig_cf.add_trace(go.Scatter(
-        x=monthly_df["month_year"],
-        y=monthly_df["Target_Expense"],
-        name="Target Expense Budget",
-        line=dict(color="#4ADE80", width=2.5, dash="dash"),
-    ))
-    fig_cf = style_fig(fig_cf)
-    fig_cf.update_layout(barmode="group", title="Monthly Salary vs. Actual & Target Expense (SGD)")
-    st.plotly_chart(fig_cf, use_container_width=True)
+        if "Code" in cpf_month_df.columns:
+            cpf_month_df = cpf_month_df[cpf_month_df["Code"].astype(str).str.strip() == "CON"]
+
+        cpf_month_df["Amount"] = pd.to_numeric(cpf_month_df["Amount"], errors="coerce").fillna(0.0)
+        cpf_contrib = (
+            cpf_month_df.groupby("Account_Type", as_index=False)["Amount"]
+            .sum()
+        )
+        # Keep positive contribution amounts for the pie chart
+        cpf_contrib = cpf_contrib[cpf_contrib["Amount"] > 0]
+
+        if not cpf_contrib.empty:
+            fig_pie = px.pie(
+                cpf_contrib,
+                names="Account_Type",
+                values="Amount",
+                hole=0.55,
+                title=f"CPF Contribution Breakdown ({selected_month_str})",
+                color="Account_Type",
+                color_discrete_map={
+                    "OA": "#1DB954",
+                    "SA": "#4ADE80",
+                    "MA": "#F59E0B",
+                },
+            )
+            fig_pie.update_traces(
+                texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
+                textposition="inside",
+                textfont=dict(color="#F5F5F5"),
+                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+            )
+            fig_pie = style_fig(fig_pie)
+            st.plotly_chart(fig_pie, use_container_width=True)
+        else:
+            st.info(f"No CPF contribution (CON) entries recorded for {selected_month_str}.")
+
 
 with tab2:
     fig_perf = go.Figure()
