@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import pdfplumber
 import gspread
 import numpy as np
 import pandas as pd
@@ -71,29 +72,27 @@ def load_latest_file(keyword: str, sheet_name: str | int | None = 0) -> pd.DataF
 # ==========================================
 # 2. Load CPF Files
 # ==========================================
-import glob
-import os
-import re
-import pandas as pd
-import pdfplumber
-
-# 1. Find all PDF files in the main folder (case-insensitive)
+# 1. Scan the main folder of the GitHub repository for PDF files
 pdf_files = sorted(
     f for f in glob.glob("*")
     if os.path.isfile(f) and f.lower().endswith(".pdf")
 )
 print(f"Found {len(pdf_files)} PDF file(s) in the main folder.")
 
-def parse_year_from_filename(name_str: str) -> str:
-    year_match = re.search(r"\b(20\d{2})\b", name_str)
-    return year_match.group(1) if year_match else "2026"
-
 parsed_records = []
+
+# Helper to look for a 4-digit year inside the filename string
+def parse_year_from_filename(name_str: str) -> str:
+    year_match = re.search(r'\b(20\d{2})\b', name_str)
+    if year_match:
+        return year_match.group(1)
+    return "2026"
 
 # 2. Parse raw text lines line-by-line
 for file_path in pdf_files:
     file_name = os.path.basename(file_path)
     file_year = parse_year_from_filename(file_name)
+
     scanning_started = False
 
     with pdfplumber.open(file_path) as pdf:
@@ -104,32 +103,40 @@ for file_path in pdf_files:
             for line in lines:
                 line_clean = line.strip()
 
+                # Check for transaction section headings
                 if "cpf transactions" in line_clean.lower() or "transaction history" in line_clean.lower():
                     scanning_started = True
                     continue
 
                 if scanning_started:
-                    match_txn = re.search(r"^(\d{2}\s+[A-Za-z]{3}(?:\s+\d{4})?)\s+([A-Z]{3})\b(.*)", line_clean)
+                    # Dynamically capture any 3-letter uppercase code (e.g., CON, INV, HSE, BAL)
+                    match_txn = re.search(r'^(\d{2}\s+[A-Za-z]{3}(?:\s+\d{4})?)\s+([A-Z]{3})\b(.*)', line_clean)
 
                     if match_txn:
                         raw_date = match_txn.group(1).strip()
                         code = match_txn.group(2).strip()
                         rest_of_line = match_txn.group(3).strip()
 
-                        if not re.search(r"\b20\d{2}\b", raw_date):
+                        if not re.search(r'\b20\d{2}\b', raw_date):
                             raw_date = f"{raw_date} {file_year}"
 
-                        money_vals = [
-                            val.replace("$", "").replace(",", "")
-                            for val in re.findall(r"(-?\$?-?\d[\d,]*\.\d{2})", rest_of_line)
-                        ]
+                        # Extract raw numerical dollar value blocks including leading negatives
+                        money_vals = re.findall(r'(-?\$?-?\d[\d,]*\.\d{2})', rest_of_line)
 
+                        # Clean up formatting strings immediately to match clean floats
+                        money_vals = [val.replace("$", "").replace(",", "") for val in money_vals]
+
+                        # Default columns to zero strings
                         oa, sa, ma = "0.00", "0.00", "0.00"
 
+                        # Explicitly unpack and distribute list values
                         if len(money_vals) >= 3:
-                            oa, sa, ma = money_vals[0], money_vals[1], money_vals[2]
+                            oa = money_vals[0]
+                            sa = money_vals[1]
+                            ma = money_vals[2]
                         elif len(money_vals) == 1:
                             val = money_vals[0]
+                            # Contextual routing for rows that contain only a single balance movement
                             if code in ["MSL", "PMI", "HSE"]:
                                 ma = val
                             elif code in ["INV", "RFD", "DPS", "INT"]:
@@ -142,39 +149,33 @@ for file_path in pdf_files:
                             else:
                                 oa = val
                         elif len(money_vals) == 2:
-                            oa, sa = money_vals[0], money_vals[1]
+                            oa = money_vals[0]
+                            sa = money_vals[1]
 
-                        parsed_records.append([raw_date, code, oa, sa, ma])
+                        parsed_records.append([raw_date, code, oa, sa, ma, file_year, file_name, page_idx])
 
-# 3. Create DataFrame, sort chronologically, and save to data/processed/
+# 3. Create DataFrame and Sort Chronologically
 if parsed_records:
-    cpf_df = pd.DataFrame(parsed_records, columns=["Date", "Code", "OA", "SA", "MA"])
+    headers = ["Date", "Code", "OA", "SA", "MA", "Source_File_Year", "Source_File_Name", "Page_Number"]
+    cpf_df = pd.DataFrame(parsed_records, columns=headers)
 
-    cpf_df["_sort_key"] = pd.to_datetime(cpf_df["Date"], format="%d %b %Y", errors="coerce")
+    # Chronological timeline arrangement sorting (oldest -> newest)
+    cpf_df["_sort_key"] = pd.to_datetime(cpf_df["Date"], format="%d %b %Y", errors='coerce')
     cpf_df = cpf_df.sort_values(by="_sort_key", ascending=True).reset_index(drop=True)
 
-    # Keep only the earliest BAL row in history
+    # Global Filter: Keep only the earliest absolute BAL row in history
     is_global_bal = cpf_df["Code"] == "BAL"
     cpf_df = cpf_df[~(is_global_bal & (is_global_bal.cumsum() > 1))].reset_index(drop=True)
 
-    # Convert to numeric and compute running OA, SA, MA, and Total CPF balances
-    for col in ["OA", "SA", "MA"]:
-        cpf_df[col] = pd.to_numeric(cpf_df[col], errors="coerce").fillna(0.0)
+    # Drop sorting tracking column and metadata tags permanently
+    cpf_df = cpf_df.drop(columns=["_sort_key", "Source_File_Year", "Source_File_Name", "Page_Number"], errors='ignore')
 
-    cpf_df["OA_Balance"] = cpf_df["OA"].cumsum()
-    cpf_df["SA_Balance"] = cpf_df["SA"].cumsum()
-    cpf_df["MA_Balance"] = cpf_df["MA"].cumsum()
-    cpf_df["Total_CPF"] = cpf_df[["OA_Balance", "SA_Balance", "MA_Balance"]].sum(axis=1)
-
-    cpf_df = cpf_df.drop(columns=["_sort_key"])
-
-    os.makedirs("data/processed", exist_ok=True)
-    output_csv_path = "data/processed/parsed_cpf_transactions.csv"
-    cpf_df.to_csv(output_csv_path, index=False)
-    print(f"Saved {output_csv_path} ({cpf_df.shape})")
+    print(f"SUCCESS! Parsed {len(cpf_df)} CPF rows into `cpf_df`.")
     print(cpf_df.tail())
 else:
-    print("No CPF transaction rows were captured from the PDFs in the main folder.")
+    cpf_df = pd.DataFrame(columns=["Date", "Code", "OA", "SA", "MA"])
+    print("No structural transaction rows were captured. Verify PDF layout contents.")
+
 melted_cpf_df = cpf_df.melt(
     id_vars=['Date', 'Code'],
     value_vars=['OA', 'SA', 'MA'],
