@@ -547,18 +547,25 @@ with tab4:
                 key="exp_year_select",
             )
 
+        # Full year data (includes current in-progress month for Total Spend & Pie/Category charts)
         curr_yr_exp = expense_df[expense_df["Year"] == selected_exp_year].copy()
-        prev_yr_exp = expense_df[expense_df["Year"] == (selected_exp_year - 1)].copy()
 
-        # Average Monthly Expense = Total Year Expense / Number of Active Months in That Year
-        curr_months_count = max(curr_yr_exp["month_year"].nunique(), 1)
-        curr_avg_monthly = curr_yr_exp["Amount"].sum() / curr_months_count
+        # Completed months only (< current month) for Avg Monthly Expense & YoY % Change metrics
+        current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
+        completed_exp = expense_df[expense_df["month_year"] < current_month_start].copy()
 
-        prev_months_count = prev_yr_exp["month_year"].nunique()
-        prev_avg_monthly = (prev_yr_exp["Amount"].sum() / prev_months_count) if prev_months_count > 0 else 0.0
+        curr_yr_completed = completed_exp[completed_exp["Year"] == selected_exp_year].copy()
+        prev_yr_completed = completed_exp[completed_exp["Year"] == (selected_exp_year - 1)].copy()
+
+        curr_months_count = max(curr_yr_completed["month_year"].nunique(), 1)
+        curr_avg_monthly = curr_yr_completed["Amount"].sum() / curr_months_count
+
+        prev_months_count = prev_yr_completed["month_year"].nunique()
+        prev_avg_monthly = (prev_yr_completed["Amount"].sum() / prev_months_count) if prev_months_count > 0 else 0.0
 
         exp_diff = curr_avg_monthly - prev_avg_monthly
         exp_pct = (exp_diff / prev_avg_monthly * 100) if prev_avg_monthly != 0 else 0.0
+
 
         # More expense = Coral-Rose (#FB7185), Less expense = Emerald Green (#4ADE80)
         if prev_months_count == 0:
