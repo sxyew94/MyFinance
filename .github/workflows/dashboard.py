@@ -485,25 +485,14 @@ with ov_right:
                 hovertemplate="%{label}: %{customdata}<extra></extra>",
             )
         )
-        fig_asset_pie = go.Figure(
-            go.Pie(
-                labels=asset_mix_df["Label"],
-                values=asset_mix_df["Abs_Amount"],
-                hole=0.52,
-                marker=dict(
-                    colors=asset_mix_df["Color"],
-                    line=dict(color="#181818", width=2),
-                ),
-                customdata=asset_mix_df["Signed_Str"],
-                texttemplate="%{label}<br>(%{percent})",
-                textposition="outside",
-                textfont=dict(color="#F5F5F5", size=11),
-                outsidetextfont=dict(color="#F5F5F5", size=11),
-                hovertemplate="%{label}: %{customdata} (%{percent})<extra></extra>",
-            )
-        )
+    fig_asset_pie = style_fig(fig_asset_pie, height=360)
+    fig_asset_pie.update_layout(
+        title=f"Asset & Margin Breakdown ({selected_month_str})",
+        showlegend=False,
+        margin=dict(t=60, b=40, l=45, r=45),
+    )
+    st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
-        st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
 st.divider()
 
