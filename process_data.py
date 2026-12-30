@@ -483,8 +483,8 @@ print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "sa
 
 os.makedirs("data/processed", exist_ok=True)
 
-investment_summary.to_csv("data/processed/investment_summary.csv", index=False)
+summary.to_csv("data/processed/summary.csv", index=False)
 monthly_summary.to_csv("data/processed/monthly_summary.csv", index=False)
 
-print("Saved investment_summary.csv and monthly_summary.csv to data/processed/")
+print("Saved summary.csv and monthly_summary.csv to data/processed/")
 
