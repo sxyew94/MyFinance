@@ -766,6 +766,16 @@ with tab4:
                 textposition="outside",
                 textfont=dict(color="#F5F5F5", size=12),
                 outsidetextfont=dict(color="#F5F5F5", size=12),
+                marker=dict(line=dict(color="#181818", width=2)),
+                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+            )
+            fig_seg = style_fig(fig_seg, height=420)
+            fig_seg.update_layout(
+                showlegend=False,
+                margin=dict(t=60, b=40, l=40, r=40),
+            )
+            st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
+
                # ==========================================
         # Monthly Expense Bar Chart (Includes This Month)
         # ==========================================
