@@ -914,79 +914,88 @@ with tab4:
             return "#A3A3A3", "rgba(163, 163, 163, 0.12)"
 
         with st.container(border=True):
-            bar_colors = ["#FB7185" if i < 3 else "#333333" for i in range(len(cat_summary))]
-            fig_cat = go.Figure(
-                go.Bar(
-                    x=cat_summary["Category"],
-                    y=cat_summary["Amount"],
-                    marker_color=bar_colors,
-                    text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
-                    textposition="outside",
-                    cliponaxis=False,
-                    textfont=dict(color="#F5F5F5", size=11),
-                    hovertemplate="%{x}: S$%{y:,.0f}<extra></extra>",
-                )
-            )
-            fig_cat = style_fig(fig_cat, height=340)
-            max_cat_y = cat_summary["Amount"].max() if not cat_summary.empty else 100
-            fig_cat.update_layout(
-                title=f"Expenses by Category ({selected_exp_year} • Top 3 Highlighted)",
-                xaxis_title="",
-                yaxis_title="Total Spend (SGD)",
-                margin=dict(t=55, b=65, l=15, r=15),
-                xaxis=dict(tickangle=-35, automargin=True),
-                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_y * 1.22]),
-            )
-            st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
+            bar_col, metric_col = st.columns([1.45, 1.55])
 
-            if prev_months_count > 0 and not cat_summary.empty:
-                st.markdown(
-                    f"<div style='color:#A3A3A3; font-size:0.85rem; font-weight:600; margin: 4px 0 10px 4px;'>"
-                    f"Monthly Avg Spend % Change vs. {selected_exp_year - 1}"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-                cols_per_row = 6
-                for start_idx in range(0, len(cat_summary), cols_per_row):
-                    row_slice = cat_summary.iloc[start_idx : start_idx + cols_per_row]
-                    metric_cols = st.columns(cols_per_row)
-                    for col_idx, (_, c_row) in enumerate(row_slice.iterrows()):
-                        c_name = c_row["Category"]
-                        c_amt = c_row["Amount"] / curr_months_count
-                        pct_val, label_str, _, p_avg = yoy_lookup.get(c_name, (0.0, "0%", c_amt, 0.0))
-                        txt_col, bg_col = get_yoy_style(pct_val, label_str)
-                        arrow = "▲" if pct_val > 0 else ("▼" if pct_val < 0 else "•")
+            # Dynamic height so bars and side metric cards stay balanced
+            dynamic_h = max(440, len(cat_summary) * 32 + 90)
 
-                        with metric_cols[col_idx]:
-                            st.markdown(
-                                f"""
-                                <div title="{selected_exp_year}: S${c_amt:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
-                                    background-color: #121212;
-                                    border: 1px solid #2A2A2A;
-                                    border-radius: 8px;
-                                    padding: 8px 10px;
-                                    margin-bottom: 8px;
-                                ">
-                                    <div style="color: #F5F5F5; font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                        {c_name}
-                                    </div>
-                                    <div style="color: #A3A3A3; font-size: 0.72rem; margin: 2px 0 5px 0;">
-                                        S${c_amt:,.0f}/mo
-                                    </div>
-                                    <div style="
-                                        display: inline-block;
-                                        background-color: {bg_col};
-                                        color: {txt_col};
-                                        border-radius: 5px;
-                                        padding: 2px 7px;
-                                        font-size: 0.78rem;
-                                        font-weight: 700;
+            with bar_col:
+                bar_colors = ["#FB7185" if i < 3 else "#333333" for i in range(len(cat_summary))]
+                fig_cat = go.Figure(
+                    go.Bar(
+                        x=cat_summary["Amount"],
+                        y=cat_summary["Category"],
+                        orientation="h",
+                        marker_color=bar_colors,
+                        text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
+                        textposition="outside",
+                        cliponaxis=False,
+                        textfont=dict(color="#F5F5F5", size=11),
+                        hovertemplate="%{y}: S$%{x:,.0f}<extra></extra>",
+                    )
+                )
+                fig_cat = style_fig(fig_cat, height=dynamic_h)
+                max_cat_x = cat_summary["Amount"].max() if not cat_summary.empty else 100
+                fig_cat.update_layout(
+                    title=f"Expenses by Category ({selected_exp_year} • Top 3 Highlighted)",
+                    xaxis_title="Total Spend (SGD)",
+                    yaxis_title="",
+                    margin=dict(t=55, b=35, l=10, r=55),
+                    xaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_x * 1.24]),
+                    yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11)),
+                )
+                st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
+
+            with metric_col:
+                if prev_months_count > 0 and not cat_summary.empty:
+                    st.markdown(
+                        f"<div style='color:#A3A3A3; font-size:0.9rem; font-weight:600; margin: 8px 0 12px 4px;'>"
+                        f"Monthly Avg Spend % Change vs. {selected_exp_year - 1}"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+                    cols_per_row = 3
+                    for start_idx in range(0, len(cat_summary), cols_per_row):
+                        row_slice = cat_summary.iloc[start_idx : start_idx + cols_per_row]
+                        metric_cols = st.columns(cols_per_row)
+                        for col_idx, (_, c_row) in enumerate(row_slice.iterrows()):
+                            c_name = c_row["Category"]
+                            c_amt = c_row["Amount"] / curr_months_count
+                            pct_val, label_str, _, p_avg = yoy_lookup.get(c_name, (0.0, "0%", c_amt, 0.0))
+                            txt_col, bg_col = get_yoy_style(pct_val, label_str)
+                            arrow = "▲" if pct_val > 0 else ("▼" if pct_val < 0 else "•")
+
+                            with metric_cols[col_idx]:
+                                st.markdown(
+                                    f"""
+                                    <div title="{selected_exp_year}: S${c_amt:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
+                                        background-color: #121212;
+                                        border: 1px solid #2A2A2A;
+                                        border-radius: 8px;
+                                        padding: 8px 10px;
+                                        margin-bottom: 8px;
                                     ">
-                                        {arrow} {label_str}
+                                        <div style="color: #F5F5F5; font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            {c_name}
+                                        </div>
+                                        <div style="color: #A3A3A3; font-size: 0.72rem; margin: 2px 0 5px 0;">
+                                            S${c_amt:,.0f}/mo
+                                        </div>
+                                        <div style="
+                                            display: inline-block;
+                                            background-color: {bg_col};
+                                            color: {txt_col};
+                                            border-radius: 5px;
+                                            padding: 2px 7px;
+                                            font-size: 0.78rem;
+                                            font-weight: 700;
+                                        ">
+                                            {arrow} {label_str}
+                                        </div>
                                     </div>
-                                </div>
-                                """,
-                                unsafe_allow_html=True,
-                            )
-            else:
-                st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+                                    """,
+                                    unsafe_allow_html=True,
+                                )
+                else:
+                    st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+
