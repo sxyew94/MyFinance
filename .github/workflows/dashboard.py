@@ -283,6 +283,7 @@ with tab1:
     left, right = st.columns([3, 2])
 
     with left:
+        # Stacked Area Chart showing Asset Distribution across month_year
         assets_melted = monthly_df.melt(
             id_vars=["month_year"],
             value_vars=["ending_total_assets", "ending_cash_balance", "CPF", "saving"],
@@ -300,7 +301,7 @@ with tab1:
             x="month_year",
             y="Amount_SGD",
             color="Category",
-            title="Total Assets Growth Over Time (SGD)",
+            title="Total Assets Distribution Over Time (SGD)",
             labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
             color_discrete_map={
                 "Investment Assets": "#10B981",
@@ -310,3 +311,60 @@ with tab1:
             },
         )
         fig_assets = style_fig(fig_assets)
+        st.plotly_chart(fig_assets, use_container_width=True)
+
+    with right:
+        alloc_df = pd.DataFrame({
+            "Category": ["Investment Assets", "Broker Cash", "CPF (OA+SA+MA)", "Bank Savings"],
+            "Amount": [
+                max(curr_row["ending_total_assets"], 0.0),
+                max(curr_row["ending_cash_balance"], 0.0),
+                max(curr_row["CPF"], 0.0),
+                max(curr_row["saving"], 0.0),
+            ],
+        })
+        fig_pie = px.pie(
+            alloc_df,
+            names="Category",
+            values="Amount",
+            hole=0.55,
+            title=f"Asset Allocation ({selected_month_str})",
+            color="Category",
+            color_discrete_map={
+                "Investment Assets": "#10B981",
+                "Broker Cash": "#34D399",
+                "CPF (OA+SA+MA)": "#059669",
+                "Bank Savings": "#F59E0B",
+            },
+        )
+        fig_pie.update_traces(
+            texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
+            textposition="inside",
+            textfont=dict(color="#ECF3F0"),
+        )
+        fig_pie = style_fig(fig_pie)
+        st.plotly_chart(fig_pie, use_container_width=True)
+
+    # Monthly Salary vs. Actual Expense vs. Target Expense Budget
+    fig_cf = go.Figure()
+    fig_cf.add_trace(go.Bar(
+        x=monthly_df["month_year"],
+        y=monthly_df["salary"],
+        name="Salary",
+        marker_color="#10B981",
+    ))
+    fig_cf.add_trace(go.Bar(
+        x=monthly_df["month_year"],
+        y=monthly_df["Total_Expense"],
+        name="Actual Expense",
+        marker_color="#F43F5E",
+    ))
+    fig_cf.add_trace(go.Scatter(
+        x=monthly_df["month_year"],
+        y=monthly_df["Target_Expense"],
+        name="Target Expense Budget",
+        line=dict(color="#F59E0B", width=2.5, dash="dash"),
+    ))
+    fig_cf = style_fig(fig_cf)
+    fig_cf.update_layout(barmode="group", title="Monthly Salary vs. Actual & Target Expense (SGD)")
+    st.plotly_chart(fig_cf, use_container_width=True)
