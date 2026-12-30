@@ -1238,8 +1238,7 @@ with tab3:
                     st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
                 else:
                     st.info(f"No cumulative CPF records found for {selected_cpf_year}.")
-
-                with top_cpf_right:
+        with top_cpf_right:
             con_df = cpf_df[
                 (cpf_df["Code"] == "CON") & (cpf_df["Year"] == selected_cpf_year)
             ]
@@ -1321,3 +1320,4 @@ with tab3:
                             )
             else:
                 st.info(f"No CON contribution records found for {selected_cpf_year}.")
+
