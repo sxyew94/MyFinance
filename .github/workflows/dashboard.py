@@ -169,10 +169,10 @@ with title_col:
     st.markdown(
         """
         <div style="padding-top: 4px; padding-bottom: 8px;">
-            <div style="color: #ECF3F0; font-size: 2.1rem; font-weight: 700; line-height: 1.2;">
+            <div style="color: #ECF3F0; font-size: 2.1rem; font-weight: 1500; line-height: 1.2;">
                 Overview
             </div>
-            <div style="color: #8FA39A; font-size: 0.95rem; font-weight: 400; margin-top: 4px;">
+            <div style="color: #8FA39A; font-size: 0.95rem; font-weight: 600; margin-top: 4px;">
                 XY Finance
             </div>
         </div>
