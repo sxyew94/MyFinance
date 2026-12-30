@@ -384,3 +384,80 @@ monthly_expense = (
 )
 
 print(monthly_expense.head())
+
+# 1. CPF: Sum Cumulative_Amount across OA, SA, MA by month_year -> column 'CPF'
+cpf_monthly_total = grouped_monthly.copy()
+cpf_monthly_total["month_year"] = (
+    pd.to_datetime(cpf_monthly_total["Month_Year"])
+    .dt.to_period("M")
+    .dt.to_timestamp()
+    .astype("datetime64[ns]")
+)
+cpf_monthly_total = (
+    cpf_monthly_total.groupby("month_year", as_index=False)["Cumulative_Amount"]
+    .sum()
+    .rename(columns={"Cumulative_Amount": "CPF"})
+)
+
+# 2. Salary: Clean Amount, parse MM-DD-YYYY dates, sum by month_year -> column 'salary'
+salary_df = salary.copy()
+salary_df["Amount"] = (
+    pd.to_numeric(
+        salary_df["Amount"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    )
+    .fillna(0.0)
+)
+salary_df["month_year"] = (
+    pd.to_datetime(salary_df["Date"], format="%m-%d-%Y", errors="coerce")
+    .dt.to_period("M")
+    .dt.to_timestamp()
+    .astype("datetime64[ns]")
+)
+salary_monthly = (
+    salary_df.groupby("month_year", as_index=False)["Amount"]
+    .sum()
+    .rename(columns={"Amount": "salary"})
+)
+
+# 3. Savings: Clean Savings column, parse MM-DD-YYYY dates, sum by month_year -> column 'saving'
+saving_df = savings.copy()
+saving_df["Savings"] = (
+    pd.to_numeric(
+        saving_df["Savings"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    )
+    .fillna(0.0)
+)
+saving_df["month_year"] = (
+    pd.to_datetime(saving_df["Date"], format="%m-%d-%Y", errors="coerce")
+    .dt.to_period("M")
+    .dt.to_timestamp()
+    .astype("datetime64[ns]")
+)
+saving_monthly = (
+    saving_df.groupby("month_year", as_index=False)["Savings"]
+    .sum()
+    .rename(columns={"Savings": "saving"})
+)
+
+# 4. Ensure merge keys match datetime64[ns] across all tables
+monthly_investment_summary["month_year"] = pd.to_datetime(monthly_investment_summary["month_year"]).astype("datetime64[ns]")
+monthly_expense["month_year"] = pd.to_datetime(monthly_expense["month_year"]).astype("datetime64[ns]")
+
+# 5. Merge CPF, salary, saving, and monthly_expense into monthly_investment_summary
+for df_to_merge in [cpf_monthly_total, salary_monthly, saving_monthly, monthly_expense]:
+    monthly_investment_summary = pd.merge(
+        monthly_investment_summary,
+        df_to_merge,
+        on="month_year",
+        how="left",
+    )
+
+# Fill missing values with 0 for months without CPF/expense records and sort latest first
+for col in ["CPF", "salary", "saving", "Total_Expense"]:
+    if col in monthly_investment_summary.columns:
+        monthly_investment_summary[col] = monthly_investment_summary[col].fillna(0.0)
+
+monthly_investment_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
+print(monthly_investment_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense"]].head())
