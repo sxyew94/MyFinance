@@ -331,7 +331,7 @@ with k1:
             <div style="color: #A3A3A3; font-size: 1.05rem; font-weight: 500; margin-bottom: 6px;">
                 Assets ({selected_month_str})
             </div>
-            <div style="color: #F5F5F5; font-size: 4.0rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
+            <div style="color: #1DB954; font-size: 4.0rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
                 S${assets_val:,.0f}
             </div>
             <div style="
