@@ -517,13 +517,13 @@ with tab2:
                 color_discrete_sequence=["#4ADE80"],
             )
             fig_fg = style_fig(fig_fg)
-            st.plotly_chart(fig_fg, use_container_width=True, config={"displayModeBar": False}))
+            st.plotly_chart(fig_fg, use_container_width=True, config={"displayModeBar": False})
 
 with tab3:
     st.subheader("Monthly Total Assets & Summary")
-    st.dataframe(monthly_desc, use_container_width=True, config={"displayModeBar": False}))
+    st.dataframe(monthly_desc, use_container_width=True, config={"displayModeBar": False})
     st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
-    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True, config={"displayModeBar": False}))
+    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True, config={"displayModeBar": False})
 
 with tab4:
     if expense_df.empty:
@@ -661,7 +661,7 @@ with tab4:
 
         with r1_right:
             if fig_mo_exp is not None:
-                st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False}))
+                st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
 
         st.write("")
         
@@ -718,7 +718,7 @@ with tab4:
                 height=420,
                 margin=dict(t=60, b=40, l=40, r=40),
             )
-            st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False}))
+            st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
 
         with side_col:
             st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
@@ -799,7 +799,7 @@ with tab4:
             yaxis_title="Total Spend (SGD)",
             yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_y * 1.15]),
         )
-        st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False}))
+        st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
 
         # ==========================================
         # Monthly Expense Bar Chart (Red if > Expense_Ratio * salary, else Green)
@@ -856,7 +856,7 @@ with tab4:
                 yaxis_title="Amount (SGD)",
                 yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.18]),
             )
-            st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False}))
+            st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
 
         # ==========================================
         # Category Monthly Spend % Change vs. Last Year
@@ -921,7 +921,7 @@ with tab4:
                 yaxis_title="% Change vs. Last Year",
                 yaxis=dict(ticksuffix="%", tickformat="+.0f", range=[min_pct - pad, max_pct + pad]),
             )
-            st.plotly_chart(fig_cat_yoy, use_container_width=True, config={"displayModeBar": False}))
+            st.plotly_chart(fig_cat_yoy, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
@@ -990,4 +990,4 @@ with tab4:
                 yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[min_cum - cum_pad, max_cum + cum_pad]),
                 showlegend=False,
             )
-            st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False}))
+            st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False})
