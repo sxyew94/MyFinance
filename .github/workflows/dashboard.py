@@ -122,6 +122,7 @@ def style_fig(fig):
 def load_data():
     monthly_df = pd.read_csv("data/processed/monthly_summary.csv")
     cpf_breakdown_df = pd.read_csv("data/processed/summary.csv")
+    expense_df = pd.read_csv("data/processed/gsheet_expense.csv")
 
     current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
 
@@ -141,6 +142,15 @@ def load_data():
         .sort_values("month_year", ascending=True)
         .reset_index(drop=True)
     )
+
+    # Clean gsheet_expense.csv (MM-DD-YYYY format) and exclude current month
+    expense_df["Date"] = pd.to_datetime(expense_df["Date"], format="%m-%d-%Y", errors="coerce")
+    expense_df["month_year"] = expense_df["Date"].dt.to_period("M").dt.to_timestamp()
+    expense_df["Amount"] = pd.to_numeric(
+        expense_df["Amount"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
+    expense_df = expense_df[expense_df["month_year"] < current_month_start].reset_index(drop=True)
 
     num_cols = [
         "ending_total_assets",
@@ -163,9 +173,9 @@ def load_data():
     )
     monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
 
-    return monthly_df, cpf_breakdown_df
+    return monthly_df, cpf_breakdown_df, expense_df
 
-monthly_df, cpf_breakdown_df = load_data()
+monthly_df, cpf_breakdown_df, expense_df = load_data()
 
 if monthly_df.empty:
     st.warning("No completed historical month data found.")
@@ -306,7 +316,12 @@ st.divider()
 # ==========================================
 # Dashboard Tabs
 # ==========================================
-tab1, tab2, tab3 = st.tabs(["Total Assets & Cash Flow", "Portfolio & CPF Breakdown", "Raw Data Tables"])
+tab1, tab2, tab3, tab4 = st.tabs([
+    "Total Assets & Cash Flow",
+    "Portfolio & CPF Breakdown",
+    "Raw Data Tables",
+    "Expense",
+])
 
 with tab1:
     left, right = st.columns([3, 2])
@@ -464,8 +479,230 @@ with tab2:
             st.plotly_chart(fig_fg, use_container_width=True)
 
 with tab3:
-    st.subheader("Monthly Total Assets & Summary")
-    st.dataframe(monthly_desc, use_container_width=True)
-    st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
-    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
+with tab4:
+    if expense_df.empty:
+        st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
+    else:
+        expense_df["Year"] = expense_df["month_year"].dt.year
+        exp_years = sorted(expense_df["Year"].dropna().unique(), reverse=True)
+
+        # Header + Year Filter (Defaults to Latest Year, e.g., 2026)
+        exp_head_col, exp_yr_col = st.columns([3, 1])
+        with exp_head_col:
+            st.subheader("Expense Analysis")
+        with exp_yr_col:
+            selected_exp_year = st.selectbox(
+                "Expense Year",
+                options=exp_years,
+                index=0,
+                key="exp_year_select",
+            )
+
+        curr_yr_exp = expense_df[expense_df["Year"] == selected_exp_year].copy()
+        prev_yr_exp = expense_df[expense_df["Year"] == (selected_exp_year - 1)].copy()
+
+        # Average Monthly Expense = Total Year Expense / Number of Active Months in That Year
+        curr_months_count = max(curr_yr_exp["month_year"].nunique(), 1)
+        curr_avg_monthly = curr_yr_exp["Amount"].sum() / curr_months_count
+
+        prev_months_count = prev_yr_exp["month_year"].nunique()
+        prev_avg_monthly = (prev_yr_exp["Amount"].sum() / prev_months_count) if prev_months_count > 0 else 0.0
+
+        exp_diff = curr_avg_monthly - prev_avg_monthly
+        exp_pct = (exp_diff / prev_avg_monthly * 100) if prev_avg_monthly != 0 else 0.0
+
+        # More expense = Coral-Rose (#FB7185), Less expense = Emerald Green (#4ADE80)
+        if prev_months_count == 0:
+            exp_delta_color = "#A3A3A3"
+            exp_delta_bg = "rgba(163, 163, 163, 0.14)"
+            exp_arrow = "•"
+            exp_delta_text = f"No {selected_exp_year - 1} baseline data"
+        elif exp_diff > 0:
+            exp_delta_color = "#FB7185"
+            exp_delta_bg = "rgba(244, 63, 94, 0.14)"
+            exp_arrow = "▲"
+            exp_delta_text = f"+S${exp_diff:,.0f} (+{exp_pct:.1f}% vs {selected_exp_year - 1})"
+        else:
+            exp_delta_color = "#4ADE80"
+            exp_delta_bg = "rgba(29, 185, 84, 0.14)"
+            exp_arrow = "▼"
+            exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:.1f}% vs {selected_exp_year - 1})"
+
+        # KPI Row: Average Monthly Expense Card
+        kpi_col1, kpi_col2 = st.columns([1.3, 2.7])
+        with kpi_col1:
+            st.markdown(
+                f"""
+                <div style="
+                    background-color: #181818;
+                    border: 1px solid #2A2A2A;
+                    border-radius: 12px;
+                    padding: 20px;
+                ">
+                    <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 500; margin-bottom: 6px;">
+                        Avg Monthly Expense ({selected_exp_year})
+                    </div>
+                    <div style="color: #F5F5F5; font-size: 2.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
+                        S${curr_avg_monthly:,.0f}
+                    </div>
+                    <div style="
+                        display: inline-block;
+                        background-color: {exp_delta_bg};
+                        color: {exp_delta_color};
+                        border-radius: 6px;
+                        padding: 4px 10px;
+                        font-size: 0.85rem;
+                        font-weight: 600;
+                    ">
+                        {exp_arrow} {exp_delta_text}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with kpi_col2:
+            st.markdown(
+                f"""
+                <div style="
+                    background-color: #181818;
+                    border: 1px solid #2A2A2A;
+                    border-radius: 12px;
+                    padding: 20px;
+                ">
+                    <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 500; margin-bottom: 6px;">
+                        Total Spend ({selected_exp_year} • {curr_months_count} Months)
+                    </div>
+                    <div style="color: #F5F5F5; font-size: 2.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
+                        S${curr_yr_exp['Amount'].sum():,.0f}
+                    </div>
+                    <div style="color: #A3A3A3; font-size: 0.85rem;">
+                        Prior Year ({selected_exp_year - 1}) Avg: S${prev_avg_monthly:,.0f} / month
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        st.write("")
+
+        # ==========================================
+        # Budget (Needs/Wants) x Type (Fix/Variable) Pie + Side Category Breakdown
+        # ==========================================
+        curr_yr_exp["Budget_Clean"] = curr_yr_exp["Budget"].astype(str).str.strip().str.title()
+        curr_yr_exp["Type_Clean"] = curr_yr_exp["Type"].astype(str).str.strip().str.title()
+        curr_yr_exp["Segment"] = curr_yr_exp["Budget_Clean"] + " • " + curr_yr_exp["Type_Clean"]
+
+        seg_summary = (
+            curr_yr_exp.groupby("Segment", as_index=False)["Amount"]
+            .sum()
+            .sort_values("Amount", ascending=False)
+            .reset_index(drop=True)
+        )
+        total_yr_spend = seg_summary["Amount"].sum()
+        seg_summary["Pct"] = (seg_summary["Amount"] / total_yr_spend * 100) if total_yr_spend > 0 else 0.0
+
+        # Map each Segment to its active Categories (sorted by spend)
+        seg_categories = {}
+        for seg_name, grp in curr_yr_exp[curr_yr_exp["Amount"] > 0].groupby("Segment"):
+            cats = grp.groupby("Category")["Amount"].sum().sort_values(ascending=False).index.tolist()
+            seg_categories[seg_name] = ", ".join(cats) if cats else "None"
+
+        seg_color_map = {
+            "Needs • Fix": "#1DB954",
+            "Needs • Variable": "#4ADE80",
+            "Wants • Fix": "#F59E0B",
+            "Wants • Variable": "#FB7185",
+        }
+
+        pie_col, side_col = st.columns([1.15, 1.35])
+
+        with pie_col:
+            fig_seg = px.pie(
+                seg_summary[seg_summary["Amount"] > 0],
+                names="Segment",
+                values="Amount",
+                title=f"Needs vs. Wants × Fix vs. Variable ({selected_exp_year})",
+                color="Segment",
+                color_discrete_map=seg_color_map,
+            )
+            fig_seg.update_traces(
+                texttemplate="%{label}<br>%{percent}",
+                textposition="inside",
+                textfont=dict(color="#F5F5F5", size=12),
+                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+            )
+            fig_seg = style_fig(fig_seg)
+            fig_seg.update_layout(showlegend=False, height=420)
+            st.plotly_chart(fig_seg, use_container_width=True)
+
+        with side_col:
+            st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+            for _, row in seg_summary.iterrows():
+                seg_label = row["Segment"]
+                pct_val = row["Pct"]
+                amt_val = row["Amount"]
+                dot_color = seg_color_map.get(seg_label, "#1DB954")
+                cat_list_str = seg_categories.get(seg_label, "No spend recorded")
+
+                st.markdown(
+                    f"""
+                    <div style="
+                        background-color: #181818;
+                        border: 1px solid #2A2A2A;
+                        border-radius: 12px;
+                        padding: 12px 16px;
+                        margin-bottom: 10px;
+                        display: flex;
+                        align-items: center;
+                        gap: 16px;
+                    ">
+                        <div style="
+                            min-width: 68px;
+                            text-align: center;
+                            border-left: 4px solid {dot_color};
+                            padding-left: 10px;
+                        ">
+                            <div style="color: #F5F5F5; font-size: 1.45rem; font-weight: 800; line-height: 1.1;">
+                                {pct_val:.0f}%
+                            </div>
+                            <div style="color: #A3A3A3; font-size: 0.8rem; margin-top: 2px;">
+                                S${amt_val:,.0f}
+                            </div>
+                        </div>
+                        <div>
+                            <div style="color: #F5F5F5; font-size: 1rem; font-weight: 700; margin-bottom: 3px;">
+                                {seg_label}
+                            </div>
+                            <div style="color: #A3A3A3; font-size: 0.85rem; line-height: 1.35;">
+                                {cat_list_str}
+                            </div>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+        # ==========================================
+        # Category Bar Chart (Most -> Least, Top 3 Highlighted in Bold Green)
+        # ==========================================
+        cat_summary = (
+            curr_yr_exp.groupby("Category", as_index=False)["Amount"]
+            .sum()
+            .sort_values("Amount", ascending=False)
+            .reset_index(drop=True)
+        )
+        cat_summary = cat_summary[cat_summary["Amount"] > 0].reset_index(drop=True)
+
+        # Top 3 get vibrant Spotify Green (#1DB954); remaining get subtle neutral charcoal (#333333)
+        bar_colors = ["#1DB954" if i < 3 else "#333333" for i in range(len(cat_summary))]
+
+        fig_cat = go.Figure(
+            go.Bar(
+                x=cat_summary["Category"],
+                y=cat_summary["Amount"],
+                marker_color=bar_colors,
+                text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
+                textposition="outside",
+
 
