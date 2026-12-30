@@ -314,15 +314,14 @@ with tab1:
     with left:
         assets_melted = monthly_df.melt(
             id_vars=["month_year"],
-            value_vars=["ending_total_assets", "ending_cash_balance", "CPF", "saving"],
+            value_vars=["ending_total_assets", "CPF", "saving"],
             var_name="Category",
             value_name="Amount_SGD",
         )
         assets_melted["Category"] = assets_melted["Category"].replace({
-            "ending_total_assets": "Investment Assets",
-            "ending_cash_balance": "Broker Cash",
-            "CPF": "CPF (OA+SA+MA)",
-            "saving": "Bank Savings",
+            "ending_total_assets": "Investment",
+            "CPF": "CPF",
+            "saving": "Savings",
         })
         fig_assets = px.area(
             assets_melted,
@@ -332,13 +331,39 @@ with tab1:
             title="Total Assets Distribution Over Time (SGD)",
             labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
             color_discrete_map={
-                "Investment Assets": "#1DB954",
-                "Broker Cash": "#4ADE80",
-                "CPF (OA+SA+MA)": "#15803D",
-                "Bank Savings": "#F59E0B",
+                "Investment": "#1DB954",
+                "CPF": "#4ADE80",
+                "Savings": "#F59E0B",
             },
         )
+        fig_assets.update_traces(hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>")
+
+        # Add total value markers & labels at every year-end (Dec) + latest month
+        ye_df = monthly_df[
+            (monthly_df["month_year"].dt.month == 12)
+            | (monthly_df["month_year"] == monthly_df["month_year"].max())
+        ].copy()
+        ye_df["Year_End_Total"] = ye_df["ending_total_assets"] + ye_df["CPF"] + ye_df["saving"]
+
+        fig_assets.add_trace(
+            go.Scatter(
+                x=ye_df["month_year"],
+                y=ye_df["Year_End_Total"],
+                mode="markers+text",
+                text=ye_df["Year_End_Total"].apply(lambda v: f"S${v:,.0f}"),
+                textposition="top center",
+                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                marker=dict(color="#F5F5F5", size=6),
+                showlegend=False,
+                hovertemplate="Year-End Total: S$%{y:,.0f}<extra></extra>",
+            )
+        )
+
         fig_assets = style_fig(fig_assets)
+        fig_assets.update_yaxes(tickprefix="S$", tickformat=",.0f")
+        # Add headroom at the top so year-end labels don't get clipped
+        max_y = (monthly_df["ending_total_assets"] + monthly_df["CPF"] + monthly_df["saving"]).max()
+        fig_assets.update_yaxes(range=[0, max_y * 1.15])
         st.plotly_chart(fig_assets, use_container_width=True)
 
     with right:
