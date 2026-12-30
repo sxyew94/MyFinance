@@ -505,7 +505,7 @@ with tab2:
                 },
             )
             fig_cpf = style_fig(fig_cpf)
-            st.plotly_chart(fig_cpf, use_container_width=True, config={"displayModeBar": False}))
+            st.plotly_chart(fig_cpf, use_container_width=True, config={"displayModeBar": False})
 
     with c2:
         if {"month_year", "Fear_and_Greed_Index"}.issubset(monthly_df.columns):
