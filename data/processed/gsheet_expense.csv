@@ -1,6 +1,6 @@
 Date,Category,Amount,Budget,Type
 01-01-2023,Food,149.9,Needs,Variable
-01-01-2023,Pub. Trans,0,Needs,Variable
+01-01-2023,Pub. Transport,0,Needs,Variable
 01-01-2023,Taxi,0,Wants,Variable
 01-01-2023,Insurance,0,Needs,Fix
 01-01-2023,Shopping,24.83,Wants,Variable
@@ -14,7 +14,7 @@ Date,Category,Amount,Budget,Type
 01-01-2023,Lifestyle,158,Wants,Fix
 01-01-2023,Edu.,0,Wants,Variable
 02-01-2023,Food,456.49,Needs,Variable
-02-01-2023,Pub. Trans,1.59,Needs,Variable
+02-01-2023,Pub. Transport,1.59,Needs,Variable
 02-01-2023,Taxi,0,Wants,Variable
 02-01-2023,Insurance,0,Needs,Fix
 02-01-2023,Shopping,151.84,Wants,Variable
@@ -28,7 +28,7 @@ Date,Category,Amount,Budget,Type
 02-01-2023,Lifestyle,118,Wants,Fix
 02-01-2023,Edu.,0,Wants,Variable
 03-01-2023,Food,106.25,Needs,Variable
-03-01-2023,Pub. Trans,0,Needs,Variable
+03-01-2023,Pub. Transport,0,Needs,Variable
 03-01-2023,Taxi,0,Wants,Variable
 03-01-2023,Insurance,0,Needs,Fix
 03-01-2023,Shopping,24.83,Wants,Variable
@@ -42,7 +42,7 @@ Date,Category,Amount,Budget,Type
 03-01-2023,Lifestyle,88,Wants,Fix
 03-01-2023,Edu.,0,Wants,Variable
 04-01-2023,Food,167.33,Needs,Variable
-04-01-2023,Pub. Trans,12.05,Needs,Variable
+04-01-2023,Pub. Transport,12.05,Needs,Variable
 04-01-2023,Taxi,0,Wants,Variable
 04-01-2023,Insurance,0,Needs,Fix
 04-01-2023,Shopping,24.83,Wants,Variable
@@ -56,7 +56,7 @@ Date,Category,Amount,Budget,Type
 04-01-2023,Lifestyle,88,Wants,Fix
 04-01-2023,Edu.,0,Wants,Variable
 05-01-2023,Food,212.3,Needs,Variable
-05-01-2023,Pub. Trans,27.08,Needs,Variable
+05-01-2023,Pub. Transport,27.08,Needs,Variable
 05-01-2023,Taxi,0,Wants,Variable
 05-01-2023,Insurance,0,Needs,Fix
 05-01-2023,Shopping,24.83,Wants,Variable
@@ -70,7 +70,7 @@ Date,Category,Amount,Budget,Type
 05-01-2023,Lifestyle,88,Wants,Fix
 05-01-2023,Edu.,0,Wants,Variable
 06-01-2023,Food,88.71,Needs,Variable
-06-01-2023,Pub. Trans,0,Needs,Variable
+06-01-2023,Pub. Transport,0,Needs,Variable
 06-01-2023,Taxi,100.8,Wants,Variable
 06-01-2023,Insurance,0,Needs,Fix
 06-01-2023,Shopping,24.83,Wants,Variable
@@ -84,7 +84,7 @@ Date,Category,Amount,Budget,Type
 06-01-2023,Lifestyle,88,Wants,Fix
 06-01-2023,Edu.,4960,Wants,Variable
 07-01-2023,Food,120.2,Needs,Variable
-07-01-2023,Pub. Trans,1.45,Needs,Variable
+07-01-2023,Pub. Transport,1.45,Needs,Variable
 07-01-2023,Taxi,0,Wants,Variable
 07-01-2023,Insurance,0,Needs,Fix
 07-01-2023,Shopping,24.87,Wants,Variable
@@ -98,7 +98,7 @@ Date,Category,Amount,Budget,Type
 07-01-2023,Lifestyle,88,Wants,Fix
 07-01-2023,Edu.,0,Wants,Variable
 08-01-2023,Food,132.96,Needs,Variable
-08-01-2023,Pub. Trans,0,Needs,Variable
+08-01-2023,Pub. Transport,0,Needs,Variable
 08-01-2023,Taxi,0,Wants,Variable
 08-01-2023,Insurance,3920.5,Needs,Fix
 08-01-2023,Shopping,23,Wants,Variable
@@ -112,7 +112,7 @@ Date,Category,Amount,Budget,Type
 08-01-2023,Lifestyle,88,Wants,Fix
 08-01-2023,Edu.,0,Wants,Variable
 09-01-2023,Food,1117.71,Needs,Variable
-09-01-2023,Pub. Trans,8,Needs,Variable
+09-01-2023,Pub. Transport,8,Needs,Variable
 09-01-2023,Taxi,385.65,Wants,Variable
 09-01-2023,Insurance,0,Needs,Fix
 09-01-2023,Shopping,1963.18,Wants,Variable
@@ -126,7 +126,7 @@ Date,Category,Amount,Budget,Type
 09-01-2023,Lifestyle,88,Wants,Fix
 09-01-2023,Edu.,0,Wants,Variable
 10-01-2023,Food,161.04,Needs,Variable
-10-01-2023,Pub. Trans,0,Needs,Variable
+10-01-2023,Pub. Transport,0,Needs,Variable
 10-01-2023,Taxi,0,Wants,Variable
 10-01-2023,Insurance,0,Needs,Fix
 10-01-2023,Shopping,58,Wants,Variable
@@ -140,7 +140,7 @@ Date,Category,Amount,Budget,Type
 10-01-2023,Lifestyle,88,Wants,Fix
 10-01-2023,Edu.,0,Wants,Variable
 11-01-2023,Food,372.76,Needs,Variable
-11-01-2023,Pub. Trans,0,Needs,Variable
+11-01-2023,Pub. Transport,0,Needs,Variable
 11-01-2023,Taxi,0,Wants,Variable
 11-01-2023,Insurance,96,Needs,Fix
 11-01-2023,Shopping,192,Wants,Variable
@@ -154,7 +154,7 @@ Date,Category,Amount,Budget,Type
 11-01-2023,Lifestyle,88,Wants,Fix
 11-01-2023,Edu.,0,Wants,Variable
 12-01-2023,Food,1007.59,Needs,Variable
-12-01-2023,Pub. Trans,59.36,Needs,Variable
+12-01-2023,Pub. Transport,59.36,Needs,Variable
 12-01-2023,Taxi,130.1,Wants,Variable
 12-01-2023,Insurance,0,Needs,Fix
 12-01-2023,Shopping,188.08,Wants,Variable
@@ -168,7 +168,7 @@ Date,Category,Amount,Budget,Type
 12-01-2023,Lifestyle,88,Wants,Fix
 12-01-2023,Edu.,0,Wants,Variable
 01-01-2024,Food,404.28,Needs,Variable
-01-01-2024,Pub. Trans,10.93,Needs,Variable
+01-01-2024,Pub. Transport,10.93,Needs,Variable
 01-01-2024,Taxi,0,Wants,Variable
 01-01-2024,Insurance,0,Needs,Fix
 01-01-2024,Shopping,29.9,Wants,Variable
@@ -182,7 +182,7 @@ Date,Category,Amount,Budget,Type
 01-01-2024,Lifestyle,88,Wants,Fix
 01-01-2024,Edu.,0,Wants,Variable
 02-01-2024,Food,417.5,Needs,Variable
-02-01-2024,Pub. Trans,61.19,Needs,Variable
+02-01-2024,Pub. Transport,61.19,Needs,Variable
 02-01-2024,Taxi,89.4,Wants,Variable
 02-01-2024,Insurance,0,Needs,Fix
 02-01-2024,Shopping,150.85,Wants,Variable
@@ -196,7 +196,7 @@ Date,Category,Amount,Budget,Type
 02-01-2024,Lifestyle,128,Wants,Fix
 02-01-2024,Edu.,0,Wants,Variable
 03-01-2024,Food,1139.82,Needs,Variable
-03-01-2024,Pub. Trans,0,Needs,Variable
+03-01-2024,Pub. Transport,0,Needs,Variable
 03-01-2024,Taxi,0,Wants,Variable
 03-01-2024,Insurance,0,Needs,Fix
 03-01-2024,Shopping,0,Wants,Variable
@@ -210,7 +210,7 @@ Date,Category,Amount,Budget,Type
 03-01-2024,Lifestyle,88,Wants,Fix
 03-01-2024,Edu.,0,Wants,Variable
 04-01-2024,Food,620.66,Needs,Variable
-04-01-2024,Pub. Trans,0,Needs,Variable
+04-01-2024,Pub. Transport,0,Needs,Variable
 04-01-2024,Taxi,0,Wants,Variable
 04-01-2024,Insurance,0,Needs,Fix
 04-01-2024,Shopping,12764.82,Wants,Variable
@@ -224,7 +224,7 @@ Date,Category,Amount,Budget,Type
 04-01-2024,Lifestyle,88,Wants,Fix
 04-01-2024,Edu.,0,Wants,Variable
 05-01-2024,Food,483.41,Needs,Variable
-05-01-2024,Pub. Trans,2.2,Needs,Variable
+05-01-2024,Pub. Transport,2.2,Needs,Variable
 05-01-2024,Taxi,13.4,Wants,Variable
 05-01-2024,Insurance,0,Needs,Fix
 05-01-2024,Shopping,102.7,Wants,Variable
@@ -238,7 +238,7 @@ Date,Category,Amount,Budget,Type
 05-01-2024,Lifestyle,103,Wants,Fix
 05-01-2024,Edu.,0,Wants,Variable
 06-01-2024,Food,418.56,Needs,Variable
-06-01-2024,Pub. Trans,0,Needs,Variable
+06-01-2024,Pub. Transport,0,Needs,Variable
 06-01-2024,Taxi,51.97,Wants,Variable
 06-01-2024,Insurance,0,Needs,Fix
 06-01-2024,Shopping,40.8,Wants,Variable
@@ -252,7 +252,7 @@ Date,Category,Amount,Budget,Type
 06-01-2024,Lifestyle,92,Wants,Fix
 06-01-2024,Edu.,0,Wants,Variable
 07-01-2024,Food,426.16,Needs,Variable
-07-01-2024,Pub. Trans,7.2,Needs,Variable
+07-01-2024,Pub. Transport,7.2,Needs,Variable
 07-01-2024,Taxi,0,Wants,Variable
 07-01-2024,Insurance,0,Needs,Fix
 07-01-2024,Shopping,414.6,Wants,Variable
@@ -266,7 +266,7 @@ Date,Category,Amount,Budget,Type
 07-01-2024,Lifestyle,113,Wants,Fix
 07-01-2024,Edu.,0,Wants,Variable
 08-01-2024,Food,301.82,Needs,Variable
-08-01-2024,Pub. Trans,0,Needs,Variable
+08-01-2024,Pub. Transport,0,Needs,Variable
 08-01-2024,Taxi,12.4,Wants,Variable
 08-01-2024,Insurance,3920.5,Needs,Fix
 08-01-2024,Shopping,10,Wants,Variable
@@ -280,7 +280,7 @@ Date,Category,Amount,Budget,Type
 08-01-2024,Lifestyle,88,Wants,Fix
 08-01-2024,Edu.,0,Wants,Variable
 09-01-2024,Food,192.09,Needs,Variable
-09-01-2024,Pub. Trans,0,Needs,Variable
+09-01-2024,Pub. Transport,0,Needs,Variable
 09-01-2024,Taxi,36.7,Wants,Variable
 09-01-2024,Insurance,0,Needs,Fix
 09-01-2024,Shopping,0,Wants,Variable
@@ -294,7 +294,7 @@ Date,Category,Amount,Budget,Type
 09-01-2024,Lifestyle,88,Wants,Fix
 09-01-2024,Edu.,0,Wants,Variable
 10-01-2024,Food,291.42,Needs,Variable
-10-01-2024,Pub. Trans,0,Needs,Variable
+10-01-2024,Pub. Transport,0,Needs,Variable
 10-01-2024,Taxi,81.14,Wants,Variable
 10-01-2024,Insurance,0,Needs,Fix
 10-01-2024,Shopping,131.61,Wants,Variable
@@ -308,7 +308,7 @@ Date,Category,Amount,Budget,Type
 10-01-2024,Lifestyle,139.1,Wants,Fix
 10-01-2024,Edu.,0,Wants,Variable
 11-01-2024,Food,298.77,Needs,Variable
-11-01-2024,Pub. Trans,0,Needs,Variable
+11-01-2024,Pub. Transport,0,Needs,Variable
 11-01-2024,Taxi,53.1,Wants,Variable
 11-01-2024,Insurance,0,Needs,Fix
 11-01-2024,Shopping,0,Wants,Variable
@@ -322,7 +322,7 @@ Date,Category,Amount,Budget,Type
 11-01-2024,Lifestyle,93,Wants,Fix
 11-01-2024,Edu.,0,Wants,Variable
 12-01-2024,Food,212.52,Needs,Variable
-12-01-2024,Pub. Trans,0,Needs,Variable
+12-01-2024,Pub. Transport,0,Needs,Variable
 12-01-2024,Taxi,89,Wants,Variable
 12-01-2024,Insurance,0,Needs,Fix
 12-01-2024,Shopping,2478.1,Wants,Variable
@@ -336,7 +336,7 @@ Date,Category,Amount,Budget,Type
 12-01-2024,Lifestyle,142.5,Wants,Fix
 12-01-2024,Edu.,0,Wants,Variable
 01-01-2025,Food,661.49,Needs,Variable
-01-01-2025,Pub. Trans,0,Needs,Variable
+01-01-2025,Pub. Transport,0,Needs,Variable
 01-01-2025,Taxi,0,Wants,Variable
 01-01-2025,Insurance,0,Needs,Fix
 01-01-2025,Shopping,0,Wants,Variable
@@ -350,7 +350,7 @@ Date,Category,Amount,Budget,Type
 01-01-2025,Lifestyle,88,Wants,Fix
 01-01-2025,Edu.,0,Wants,Variable
 02-01-2025,Food,306.6,Needs,Variable
-02-01-2025,Pub. Trans,0,Needs,Variable
+02-01-2025,Pub. Transport,0,Needs,Variable
 02-01-2025,Taxi,0,Wants,Variable
 02-01-2025,Insurance,0,Needs,Fix
 02-01-2025,Shopping,962.4,Wants,Variable
@@ -364,7 +364,7 @@ Date,Category,Amount,Budget,Type
 02-01-2025,Lifestyle,638,Wants,Fix
 02-01-2025,Edu.,0,Wants,Variable
 03-01-2025,Food,139.59,Needs,Variable
-03-01-2025,Pub. Trans,0,Needs,Variable
+03-01-2025,Pub. Transport,0,Needs,Variable
 03-01-2025,Taxi,328.9,Wants,Variable
 03-01-2025,Insurance,0,Needs,Fix
 03-01-2025,Shopping,49,Wants,Variable
@@ -378,7 +378,7 @@ Date,Category,Amount,Budget,Type
 03-01-2025,Lifestyle,388,Wants,Fix
 03-01-2025,Edu.,0,Wants,Variable
 04-01-2025,Food,195.21,Needs,Variable
-04-01-2025,Pub. Trans,0,Needs,Variable
+04-01-2025,Pub. Transport,0,Needs,Variable
 04-01-2025,Taxi,191.8,Wants,Variable
 04-01-2025,Insurance,0,Needs,Fix
 04-01-2025,Shopping,0,Wants,Variable
@@ -392,7 +392,7 @@ Date,Category,Amount,Budget,Type
 04-01-2025,Lifestyle,116,Wants,Fix
 04-01-2025,Edu.,0,Wants,Variable
 05-01-2025,Food,826.32,Needs,Variable
-05-01-2025,Pub. Trans,1.2,Needs,Variable
+05-01-2025,Pub. Transport,1.2,Needs,Variable
 05-01-2025,Taxi,15,Wants,Variable
 05-01-2025,Insurance,0,Needs,Fix
 05-01-2025,Shopping,397.54,Wants,Variable
@@ -406,7 +406,7 @@ Date,Category,Amount,Budget,Type
 05-01-2025,Lifestyle,328.76,Wants,Fix
 05-01-2025,Edu.,0,Wants,Variable
 06-01-2025,Food,503.95,Needs,Variable
-06-01-2025,Pub. Trans,0,Needs,Variable
+06-01-2025,Pub. Transport,0,Needs,Variable
 06-01-2025,Taxi,221.9,Wants,Variable
 06-01-2025,Insurance,0,Needs,Fix
 06-01-2025,Shopping,0,Wants,Variable
@@ -420,7 +420,7 @@ Date,Category,Amount,Budget,Type
 06-01-2025,Lifestyle,241.88,Wants,Fix
 06-01-2025,Edu.,0,Wants,Variable
 07-01-2025,Food,538.8,Needs,Variable
-07-01-2025,Pub. Trans,0,Needs,Variable
+07-01-2025,Pub. Transport,0,Needs,Variable
 07-01-2025,Taxi,511.7,Wants,Variable
 07-01-2025,Insurance,0,Needs,Fix
 07-01-2025,Shopping,96,Wants,Variable
@@ -434,7 +434,7 @@ Date,Category,Amount,Budget,Type
 07-01-2025,Lifestyle,804,Wants,Fix
 07-01-2025,Edu.,0,Wants,Variable
 08-01-2025,Food,541.95,Needs,Variable
-08-01-2025,Pub. Trans,1.19,Needs,Variable
+08-01-2025,Pub. Transport,1.19,Needs,Variable
 08-01-2025,Taxi,142.7,Wants,Variable
 08-01-2025,Insurance,3920.5,Needs,Fix
 08-01-2025,Shopping,0,Wants,Variable
@@ -448,7 +448,7 @@ Date,Category,Amount,Budget,Type
 08-01-2025,Lifestyle,483,Wants,Variable
 08-01-2025,Edu.,0,Wants,Variable
 09-01-2025,Food,515.4,Needs,Variable
-09-01-2025,Pub. Trans,18.64,Needs,Variable
+09-01-2025,Pub. Transport,18.64,Needs,Variable
 09-01-2025,Taxi,92.1,Wants,Variable
 09-01-2025,Insurance,0,Needs,Fix
 09-01-2025,Shopping,297.5,Wants,Variable
@@ -462,7 +462,7 @@ Date,Category,Amount,Budget,Type
 09-01-2025,Lifestyle,118,Wants,Variable
 09-01-2025,Edu.,416,Wants,Variable
 10-01-2025,Food,267.7,Needs,Variable
-10-01-2025,Pub. Trans,11.45,Needs,Variable
+10-01-2025,Pub. Transport,11.45,Needs,Variable
 10-01-2025,Taxi,27,Wants,Variable
 10-01-2025,Insurance,0,Needs,Fix
 10-01-2025,Shopping,32,Wants,Variable
@@ -476,7 +476,7 @@ Date,Category,Amount,Budget,Type
 10-01-2025,Lifestyle,112.2,Wants,Variable
 10-01-2025,Edu.,0,Wants,Variable
 11-01-2025,Food,321.23,Needs,Variable
-11-01-2025,Pub. Trans,0,Needs,Variable
+11-01-2025,Pub. Transport,0,Needs,Variable
 11-01-2025,Taxi,158.8,Wants,Variable
 11-01-2025,Insurance,0,Needs,Fix
 11-01-2025,Shopping,0,Wants,Variable
@@ -490,7 +490,7 @@ Date,Category,Amount,Budget,Type
 11-01-2025,Lifestyle,595,Wants,Variable
 11-01-2025,Edu.,1416,Wants,Variable
 12-01-2025,Food,1101.33,Needs,Variable
-12-01-2025,Pub. Trans,0,Needs,Variable
+12-01-2025,Pub. Transport,0,Needs,Variable
 12-01-2025,Taxi,234.7,Wants,Variable
 12-01-2025,Insurance,0,Needs,Fix
 12-01-2025,Shopping,0,Wants,Variable
@@ -504,7 +504,7 @@ Date,Category,Amount,Budget,Type
 12-01-2025,Lifestyle,1393,Wants,Variable
 12-01-2025,Edu.,0,Wants,Variable
 01-01-2026,Food,909.32,Needs,Variable
-01-01-2026,Pub. Trans,0,Needs,Variable
+01-01-2026,Pub. Transport,0,Needs,Variable
 01-01-2026,Taxi,109.72,Wants,Variable
 01-01-2026,Insurance,0,Needs,Fix
 01-01-2026,Shopping,43.1,Wants,Variable
@@ -518,7 +518,7 @@ Date,Category,Amount,Budget,Type
 01-01-2026,Lifestyle,156,Wants,Variable
 01-01-2026,Edu.,0,Wants,Variable
 02-01-2026,Food,1801.24,Needs,Variable
-02-01-2026,Pub. Trans,0,Needs,Variable
+02-01-2026,Pub. Transport,0,Needs,Variable
 02-01-2026,Taxi,0,Wants,Variable
 02-01-2026,Insurance,181.05,Needs,Fix
 02-01-2026,Shopping,0,Wants,Variable
@@ -532,7 +532,7 @@ Date,Category,Amount,Budget,Type
 02-01-2026,Lifestyle,254.5,Wants,Variable
 02-01-2026,Edu.,0,Wants,Variable
 03-01-2026,Food,1077.31,Needs,Variable
-03-01-2026,Pub. Trans,75.03,Needs,Variable
+03-01-2026,Pub. Transport,75.03,Needs,Variable
 03-01-2026,Taxi,106.8,Wants,Variable
 03-01-2026,Insurance,0,Needs,Fix
 03-01-2026,Shopping,191.9,Wants,Variable
@@ -546,7 +546,7 @@ Date,Category,Amount,Budget,Type
 03-01-2026,Lifestyle,228,Wants,Variable
 03-01-2026,Edu.,546.37,Wants,Variable
 04-01-2026,Food,570.62,Needs,Variable
-04-01-2026,Pub. Trans,22.21,Needs,Variable
+04-01-2026,Pub. Transport,22.21,Needs,Variable
 04-01-2026,Taxi,115.06,Wants,Variable
 04-01-2026,Insurance,0,Needs,Fix
 04-01-2026,Shopping,19.72,Wants,Variable
@@ -560,7 +560,7 @@ Date,Category,Amount,Budget,Type
 04-01-2026,Lifestyle,273,Wants,Variable
 04-01-2026,Edu.,364.56,Wants,Variable
 05-01-2026,Food,820.74,Needs,Variable
-05-01-2026,Pub. Trans,0,Needs,Variable
+05-01-2026,Pub. Transport,0,Needs,Variable
 05-01-2026,Taxi,81.1,Wants,Variable
 05-01-2026,Insurance,0,Needs,Fix
 05-01-2026,Shopping,0,Wants,Variable
@@ -574,7 +574,7 @@ Date,Category,Amount,Budget,Type
 05-01-2026,Lifestyle,486,Wants,Variable
 05-01-2026,Edu.,3647,Wants,Variable
 06-01-2026,Food,1299.02,Needs,Variable
-06-01-2026,Pub. Trans,0,Needs,Variable
+06-01-2026,Pub. Transport,0,Needs,Variable
 06-01-2026,Taxi,137.9,Wants,Variable
 06-01-2026,Insurance,0,Needs,Fix
 06-01-2026,Shopping,80,Wants,Variable
@@ -588,7 +588,7 @@ Date,Category,Amount,Budget,Type
 06-01-2026,Lifestyle,116,Wants,Variable
 06-01-2026,Edu.,233.33,Wants,Variable
 07-01-2026,Food,536.23,Needs,Variable
-07-01-2026,Pub. Trans,99.57,Needs,Variable
+07-01-2026,Pub. Transport,99.57,Needs,Variable
 07-01-2026,Taxi,52.1,Wants,Variable
 07-01-2026,Insurance,0,Needs,Fix
 07-01-2026,Shopping,31.8,Wants,Variable
@@ -602,7 +602,7 @@ Date,Category,Amount,Budget,Type
 07-01-2026,Lifestyle,88,Wants,Variable
 07-01-2026,Edu.,449.33,Wants,Variable
 08-01-2026,Food,689.8,Needs,Variable
-08-01-2026,Pub. Trans,100.44,Needs,Variable
+08-01-2026,Pub. Transport,100.44,Needs,Variable
 08-01-2026,Taxi,158.1,Wants,Variable
 08-01-2026,Insurance,3920.5,Needs,Fix
 08-01-2026,Shopping,31.8,Wants,Variable
@@ -616,7 +616,7 @@ Date,Category,Amount,Budget,Type
 08-01-2026,Lifestyle,135,Wants,Variable
 08-01-2026,Edu.,0,Wants,Variable
 09-01-2026,Food,71.3,Needs,Variable
-09-01-2026,Pub. Trans,0,Needs,Variable
+09-01-2026,Pub. Transport,0,Needs,Variable
 09-01-2026,Taxi,0,Wants,Variable
 09-01-2026,Insurance,0,Needs,Fix
 09-01-2026,Shopping,0,Wants,Variable
@@ -803,10 +803,10 @@ Date,Category,Amount,Budget,Type
 10-13-2026,Utility,42.34,Needs,Fix
 10-13-2026,Vacation,19,Wants,Variable
 10-13-2026,Vacation,22.2,Wants,Variable
-09-30-2026,Pub. Transport,126.63,Needs,Variable
-10-31-2026,Pub. Transport,143.68,Needs,Variable
-11-30-2026,Pub. Transport,119.25,Needs,Variable
-12-17-2026,Pub. Transport,36,Needs,Variable
+09-30-2026,Pub. Transportport,126.63,Needs,Variable
+10-31-2026,Pub. Transportport,143.68,Needs,Variable
+11-30-2026,Pub. Transportport,119.25,Needs,Variable
+12-17-2026,Pub. Transportport,36,Needs,Variable
 12-18-2026,Food,7.6,Needs,Variable
 12-19-2026,Food,9.3,Needs,Variable
 12-20-2026,Food,21.6,Needs,Variable
