@@ -202,6 +202,7 @@ summary_df["Month_Year"] = summary_df["Month_Year"].dt.strftime('%Y-%m-%d')
 
 # 5. Sort chronologically and reset index
 summary_df = summary_df.sort_values(by=["Month_Year", "Code", "Account_Type"]).reset_index(drop=True)
+print(summary_df)
 
 # 1. Ensure we am working on a clean copy of the INV rows from your melted dataframe
 inv_rows_df = melted_cpf_df[melted_cpf_df["Code"].str.strip() == "INV"].copy()
