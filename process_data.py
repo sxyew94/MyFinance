@@ -257,6 +257,8 @@ grouped_monthly['Cumulative_Amount'] = grouped_monthly.groupby('Account_Type')['
 grouped_monthly['Month_Year'] = grouped_monthly['Month_Year'].dt.date
 # Preview the wide cumulative table
 print(grouped_monthly)
+# Export grouped_monthly to CSV
+grouped_monthly.to_csv("data/processed/cpf_grouped_monthly.csv", index=False)
 
 # ==========================================
 # 3. Merge Files
