@@ -911,7 +911,7 @@ with tab4:
         )
         cat_summary = cat_summary[cat_summary["Amount"] > 0].reset_index(drop=True)
 
-               yoy_lookup = {}
+        yoy_lookup = {}
         if prev_months_count > 0:
             curr_all_completed = expense_df[
                 (expense_df["Year"] == selected_exp_year) & (expense_df["month_year"] < current_month_start)
