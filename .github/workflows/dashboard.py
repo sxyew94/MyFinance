@@ -486,7 +486,7 @@ with tab2:
         ))
     fig_perf = style_fig(fig_perf)
     fig_perf.update_layout(title="Portfolio Time-Weighted Return vs. S&P 500", yaxis_tickformat=".1%")
-    st.plotly_chart(fig_perf, use_container_width=True, config={"displayModeBar": False}))
+    st.plotly_chart(fig_perf, use_container_width=True, config={"displayModeBar": False})
 
     c1, c2 = st.columns(2)
     with c1:
