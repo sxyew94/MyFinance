@@ -519,9 +519,11 @@ with tab4:
         st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
     else:
         expense_df["Year"] = expense_df["month_year"].dt.year
-        exp_years = sorted(expense_df["Year"].dropna().unique(), reverse=True)
+        exp_years = sorted(expense_df["Year"].dropna().astype(int).unique(), reverse=True)
 
-        # Header + Year Filter (Defaults to Latest Year, e.g., 2026)
+        this_year = pd.Timestamp.today().year
+        default_yr_idx = exp_years.index(this_year) if this_year in exp_years else 0
+
         exp_head_col, exp_yr_col = st.columns([3, 1])
         with exp_head_col:
             st.subheader("Expense Analysis")
@@ -529,7 +531,7 @@ with tab4:
             selected_exp_year = st.selectbox(
                 "Expense Year",
                 options=exp_years,
-                index=0,
+                index=default_yr_idx,
                 key="exp_year_select",
             )
 
