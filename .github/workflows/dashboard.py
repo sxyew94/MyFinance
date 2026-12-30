@@ -847,3 +847,68 @@ with tab4:
             st.plotly_chart(fig_cat_yoy, use_container_width=True)
         else:
             st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+        # ==========================================
+        # Cumulative Budget Surplus / Overspend Line Graph
+        # Formula: cumsum(Expense_Ratio * salary - Total_Expense)
+        # ==========================================
+        if not yr_monthly_df.empty:
+            yr_monthly_df["Monthly_Diff"] = (
+                yr_monthly_df["Expense_Ratio"] * yr_monthly_df["salary"]
+                - yr_monthly_df["Total_Expense"]
+            )
+            yr_monthly_df["Cum_Overspend"] = yr_monthly_df["Monthly_Diff"].cumsum()
+
+            latest_cum = yr_monthly_df["Cum_Overspend"].iloc[-1]
+            latest_mo_label = yr_monthly_df["Month_Label"].iloc[-1]
+            latest_color = "#4ADE80" if latest_cum >= 0 else "#FB7185"
+            latest_prefix = "+" if latest_cum > 0 else ("-" if latest_cum < 0 else "")
+            latest_str = f"{latest_prefix}S${abs(latest_cum):,.0f}"
+
+            pt_colors = ["#4ADE80" if v >= 0 else "#FB7185" for v in yr_monthly_df["Cum_Overspend"]]
+            pt_labels = [
+                f"+S${v:,.0f}" if v > 0 else (f"-S${abs(v):,.0f}" if v < 0 else "S$0")
+                for v in yr_monthly_df["Cum_Overspend"]
+            ]
+
+            fig_cum_exp = go.Figure()
+
+            # Zero break-even reference line
+            fig_cum_exp.add_hline(y=0, line_dash="dash", line_color="#A3A3A3", line_width=1.5)
+
+            fig_cum_exp.add_trace(
+                go.Scatter(
+                    x=yr_monthly_df["Month_Label"],
+                    y=yr_monthly_df["Cum_Overspend"],
+                    mode="lines+markers+text",
+                    name="Cumulative Balance",
+                    line=dict(color=latest_color, width=3),
+                    marker=dict(color=pt_colors, size=9, line=dict(color="#181818", width=1.5)),
+                    text=pt_labels,
+                    textposition="top center",
+                    textfont=dict(color=pt_colors, size=11),
+                    customdata=yr_monthly_df["Monthly_Diff"],
+                    hovertemplate=(
+                        "%{x}<br>"
+                        "Monthly Surplus/Overspend: S$%{customdata:+,.0f}<br>"
+                        "Cumulative Balance: S$%{y:+,.0f}<extra></extra>"
+                    ),
+                )
+            )
+
+            fig_cum_exp = style_fig(fig_cum_exp)
+            min_cum = min(yr_monthly_df["Cum_Overspend"].min(), 0)
+            max_cum = max(yr_monthly_df["Cum_Overspend"].max(), 0)
+            cum_pad = max((max_cum - min_cum) * 0.22, 200)
+
+            fig_cum_exp.update_layout(
+                title=(
+                    f"Cumulative Budget Balance ({selected_exp_year}) • "
+                    f"Latest ({latest_mo_label}): "
+                    f"<span style='color:{latest_color};'>{latest_str}</span>"
+                ),
+                xaxis_title="Month",
+                yaxis_title="Cumulative Surplus / Overspend (SGD)",
+                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[min_cum - cum_pad, max_cum + cum_pad]),
+                showlegend=False,
+            )
+            st.plotly_chart(fig_cum_exp, use_container_width=True)
