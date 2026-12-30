@@ -564,37 +564,49 @@ with tab4:
             exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:.1f}% vs {selected_exp_year - 1})"
 
         # KPI Row: Average Monthly Expense Card
-        kpi_col1, kpi_col2 = st.columns([1.3, 2.7])
-        with kpi_col1:
+         # --- ROW 1: Stacked KPIs (Left) + Monthly Expenses Bar Chart (Right) ---
+        r1_left, r1_right = st.columns([1.1, 2.4])
+
+        with r1_left:
+            # KPI 1: Avg Monthly Expense
             st.markdown(
                 f"""
-                <div style="
-                    background-color: #181818;
-                    border: 1px solid #2A2A2A;
-                    border-radius: 12px;
-                    padding: 20px;
-                ">
-                    <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 500; margin-bottom: 6px;">
+                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 18px; margin-bottom: 14px;">
+                    <div style="color: #A3A3A3; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;">
                         Avg Monthly Expense ({selected_exp_year})
                     </div>
-                    <div style="color: #F5F5F5; font-size: 2.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
+                    <div style="color: #F5F5F5; font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
                         S${curr_avg_monthly:,.0f}
                     </div>
-                    <div style="
-                        display: inline-block;
-                        background-color: {exp_delta_bg};
-                        color: {exp_delta_color};
-                        border-radius: 6px;
-                        padding: 4px 10px;
-                        font-size: 0.85rem;
-                        font-weight: 600;
-                    ">
+                    <div style="display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 4px 10px; font-size: 0.82rem; font-weight: 600;">
                         {exp_arrow} {exp_delta_text}
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+
+            # KPI 2: Total Spend
+            st.markdown(
+                f"""
+                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 18px;">
+                    <div style="color: #A3A3A3; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;">
+                        Total Spend ({selected_exp_year} • {curr_months_count} Months)
+                    </div>
+                    <div style="color: #F5F5F5; font-size: 2.2rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+                        S${curr_yr_exp['Amount'].sum():,.0f}
+                    </div>
+                    <div style="color: #A3A3A3; font-size: 0.82rem;">
+                        Prior Year ({selected_exp_year - 1}) Avg: S${prev_avg_monthly:,.0f} / mo
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with r1_right:
+            fig_mo_exp.update_layout(height=315, margin=dict(t=55, b=30, l=40, r=20))
+            st.plotly_chart(fig_mo_exp, use_container_width=True)
 
         with kpi_col2:
             st.markdown(
