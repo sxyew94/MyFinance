@@ -1163,7 +1163,7 @@ with tab3:
             )
 
         # ==========================================
-        # ROW 1: CPF Balance Stacked Bar Chart (Left) + CON Pie Chart (Right)
+        # ROW 1: CPF Balance Stacked Bar Chart (Left) + Unified CON Donut & Metrics (Right)
         # ==========================================
         top_cpf_left, top_cpf_right = st.columns([1.75, 1.0])
 
@@ -1176,7 +1176,6 @@ with tab3:
                 yr_cpf_cum["Month_Label"] = yr_cpf_cum["month_year"].dt.strftime("%b %Y")
 
                 if not yr_cpf_cum.empty:
-                    # Show S$ value inside each segment ONLY for the latest month
                     yr_cpf_cum["Seg_Label"] = yr_cpf_cum.apply(
                         lambda r: f"S${r['Cumulative_Amount']:,.0f}"
                         if r["month_year"] == latest_cpf_date
@@ -1238,6 +1237,7 @@ with tab3:
                     st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
                 else:
                     st.info(f"No cumulative CPF records found for {selected_cpf_year}.")
+
         with top_cpf_right:
             con_df = cpf_df[
                 (cpf_df["Code"] == "CON") & (cpf_df["Year"] == selected_cpf_year)
@@ -1288,7 +1288,6 @@ with tab3:
                     )
                     st.plotly_chart(fig_con_pie, use_container_width=True, config={"displayModeBar": False})
 
-                    # 3 Account Contribution Metrics (OA, MA, SA) Directly Below in Same Box
                     m_cols = st.columns(3)
                     for idx, acc in enumerate(["OA", "MA", "SA"]):
                         amt = acc_amounts.get(acc, 0.0)
@@ -1320,4 +1319,46 @@ with tab3:
                             )
             else:
                 st.info(f"No CON contribution records found for {selected_cpf_year}.")
+
+        st.write("")
+
+        # ==========================================
+        # ROW 2: Annual CPF Movements by Code Table (Excluding CON & BAL)
+        # ==========================================
+        st.markdown(
+            "<div style='color:#F5F5F5; font-size:1.1rem; font-weight:700; margin: 4px 0 10px 2px;'>"
+            "Annual CPF Movements by Code (Excluding CON & BAL)"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+        other_codes_df = cpf_df[~cpf_df["Code"].isin(["CON", "BAL"])].copy()
+        if not other_codes_df.empty:
+            code_pivot = (
+                other_codes_df.pivot_table(
+                    index="Code",
+                    columns="Year",
+                    values="Amount",
+                    aggfunc="sum",
+                    fill_value=0.0,
+                )
+            )
+            year_cols = sorted(code_pivot.columns.tolist())
+            code_pivot = code_pivot[year_cols]
+            code_pivot["Total"] = code_pivot.sum(axis=1)
+
+            def fmt_sgd_cell(v):
+                if v == 0:
+                    return "—"
+                return f"S${v:,.0f}" if v > 0 else f"-S${abs(v):,.0f}"
+
+            formatted_pivot = code_pivot.map(fmt_sgd_cell)
+            formatted_pivot.columns = [str(c) for c in formatted_pivot.columns]
+            formatted_pivot.index.name = "CPF Code"
+
+            st.dataframe(formatted_pivot, use_container_width=True)
+        else:
+            st.info("No non-CON / non-BAL CPF transactions recorded.")
+
+
 
