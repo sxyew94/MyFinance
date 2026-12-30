@@ -501,176 +501,14 @@ st.divider()
 # Dashboard Tabs
 # ==========================================
 tab1, tab2, tab3, tab4 = st.tabs([
-    "Total Assets & Cash Flow",
-    "Portfolio & CPF Breakdown",
-    "Raw Data Tables",
     "Expense",
+    "Investment",
+    "CPF",
+    "Key Metrics",
 ])
 
 with tab1:
-    left, right = st.columns([3, 2])
-
-    with left:
-        assets_melted = monthly_df.melt(
-            id_vars=["month_year"],
-            value_vars=["ending_total_assets", "CPF", "saving"],
-            var_name="Category",
-            value_name="Amount_SGD",
-        )
-        assets_melted["Category"] = assets_melted["Category"].replace({
-            "ending_total_assets": "Investment",
-            "CPF": "CPF",
-            "saving": "Savings",
-        })
-        fig_assets = px.area(
-            assets_melted,
-            x="month_year",
-            y="Amount_SGD",
-            color="Category",
-            title="Total Assets Distribution Over Time (SGD)",
-            labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
-            color_discrete_map={
-                "Investment": "#1DB954",
-                "CPF": "#4ADE80",
-                "Savings": "#F59E0B",
-            },
-        )
-        fig_assets.update_traces(hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>")
-
-        # Add total value markers & labels at every year-end (Dec) + latest month
-        ye_df = monthly_df[
-            (monthly_df["month_year"].dt.month == 12)
-            | (monthly_df["month_year"] == monthly_df["month_year"].max())
-        ].copy()
-        ye_df["Year_End_Total"] = ye_df["ending_total_assets"] + ye_df["CPF"] + ye_df["saving"]
-
-        fig_assets.add_trace(
-            go.Scatter(
-                x=ye_df["month_year"],
-                y=ye_df["Year_End_Total"],
-                mode="markers+text",
-                text=ye_df["Year_End_Total"].apply(lambda v: f"S${v:,.0f}"),
-                textposition="top center",
-                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
-                marker=dict(color="#F5F5F5", size=6),
-                showlegend=False,
-                hovertemplate="Year-End Total: S$%{y:,.0f}<extra></extra>",
-            )
-        )
-
-        fig_assets = style_fig(fig_assets)
-        fig_assets.update_yaxes(tickprefix="S$", tickformat=",.0f")
-        # Add headroom at the top so year-end labels don't get clipped
-        max_y = (monthly_df["ending_total_assets"] + monthly_df["CPF"] + monthly_df["saving"]).max()
-        fig_assets.update_yaxes(range=[0, max_y * 1.15])
-        st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
-
-    with right:
-        # Filter summary.csv for CPF Contributions (Code == 'CON') in the selected month
-        cpf_month_df = cpf_breakdown_df[
-            cpf_breakdown_df["month_year"] == curr_date
-        ].copy()
-
-        if "Code" in cpf_month_df.columns:
-            cpf_month_df = cpf_month_df[cpf_month_df["Code"].astype(str).str.strip() == "CON"]
-
-        cpf_month_df["Amount"] = pd.to_numeric(cpf_month_df["Amount"], errors="coerce").fillna(0.0)
-        cpf_contrib = (
-            cpf_month_df.groupby("Account_Type", as_index=False)["Amount"]
-            .sum()
-        )
-        # Keep positive contribution amounts for the pie chart
-        cpf_contrib = cpf_contrib[cpf_contrib["Amount"] > 0]
-
-        if not cpf_contrib.empty:
-            fig_pie = px.pie(
-                cpf_contrib,
-                names="Account_Type",
-                values="Amount",
-                hole=0.55,
-                title=f"CPF Contribution Breakdown ({selected_month_str})",
-                color="Account_Type",
-                color_discrete_map={
-                    "OA": "#1DB954",
-                    "SA": "#4ADE80",
-                    "MA": "#F59E0B",
-                },
-            )
-            fig_pie.update_traces(
-                texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
-                textposition="inside",
-                textfont=dict(color="#F5F5F5"),
-                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
-            )
-            fig_pie = style_fig(fig_pie)
-            st.plotly_chart(fig_pie, use_container_width=True, config={"displayModeBar": False})
-
-        else:
-            st.info(f"No CPF contribution (CON) entries recorded for {selected_month_str}.")
-
-
-with tab2:
-    fig_perf = go.Figure()
-    if "Cumulative_R" in monthly_df.columns:
-        fig_perf.add_trace(go.Scatter(
-            x=monthly_df["month_year"],
-            y=monthly_df["Cumulative_R"],
-            mode="lines+markers",
-            name="My Portfolio Return",
-            line=dict(color="#1DB954", width=2.5),
-            marker=dict(color="#4ADE80"),
-        ))
-    if "SP500_Cumulative_R" in monthly_df.columns:
-        fig_perf.add_trace(go.Scatter(
-            x=monthly_df["month_year"],
-            y=monthly_df["SP500_Cumulative_R"],
-            mode="lines",
-            name="S&P 500 Return",
-            line=dict(color="#A3A3A3", width=2, dash="dot"),
-        ))
-    fig_perf = style_fig(fig_perf)
-    fig_perf.update_layout(title="Portfolio Time-Weighted Return vs. S&P 500", yaxis_tickformat=".1%")
-    st.plotly_chart(fig_perf, use_container_width=True, config={"displayModeBar": False})
-
-    c1, c2 = st.columns(2)
-    with c1:
-        if {"month_year", "Account_Type", "Cumulative_Amount"}.issubset(cpf_breakdown_df.columns):
-            fig_cpf = px.area(
-                cpf_breakdown_df,
-                x="month_year",
-                y="Cumulative_Amount",
-                color="Account_Type",
-                title="CPF Balance Breakdown Over Time (OA, SA, MA)",
-                labels={"month_year": "Month", "Cumulative_Amount": "Balance (SGD)", "Account_Type": "Account"},
-                color_discrete_map={
-                    "OA": "#1DB954",
-                    "SA": "#4ADE80",
-                    "MA": "#F59E0B",
-                },
-            )
-            fig_cpf = style_fig(fig_cpf)
-            st.plotly_chart(fig_cpf, use_container_width=True, config={"displayModeBar": False})
-
-    with c2:
-        if {"month_year", "Fear_and_Greed_Index"}.issubset(monthly_df.columns):
-            fig_fg = px.area(
-                monthly_df,
-                x="month_year",
-                y="Fear_and_Greed_Index",
-                title="Market Fear & Greed Index",
-                color_discrete_sequence=["#4ADE80"],
-            )
-            fig_fg = style_fig(fig_fg)
-            st.plotly_chart(fig_fg, use_container_width=True, config={"displayModeBar": False})
-
-with tab3:
-    st.subheader("Monthly Total Assets & Summary")
-    st.dataframe(monthly_desc, use_container_width=True)
-    st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
-    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
-
-with tab4:
-    if expense_df.empty:
+        if expense_df.empty:
         st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
     else:
         expense_df["Year"] = expense_df["month_year"].dt.year
@@ -1218,3 +1056,64 @@ with tab4:
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
+with tab2:
+    fig_perf = go.Figure()
+    if "Cumulative_R" in monthly_df.columns:
+        fig_perf.add_trace(go.Scatter(
+            x=monthly_df["month_year"],
+            y=monthly_df["Cumulative_R"],
+            mode="lines+markers",
+            name="My Portfolio Return",
+            line=dict(color="#1DB954", width=2.5),
+            marker=dict(color="#4ADE80"),
+        ))
+    if "SP500_Cumulative_R" in monthly_df.columns:
+        fig_perf.add_trace(go.Scatter(
+            x=monthly_df["month_year"],
+            y=monthly_df["SP500_Cumulative_R"],
+            mode="lines",
+            name="S&P 500 Return",
+            line=dict(color="#A3A3A3", width=2, dash="dot"),
+        ))
+    fig_perf = style_fig(fig_perf)
+    fig_perf.update_layout(title="Portfolio Time-Weighted Return vs. S&P 500", yaxis_tickformat=".1%")
+    st.plotly_chart(fig_perf, use_container_width=True, config={"displayModeBar": False})
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if {"month_year", "Account_Type", "Cumulative_Amount"}.issubset(cpf_breakdown_df.columns):
+            fig_cpf = px.area(
+                cpf_breakdown_df,
+                x="month_year",
+                y="Cumulative_Amount",
+                color="Account_Type",
+                title="CPF Balance Breakdown Over Time (OA, SA, MA)",
+                labels={"month_year": "Month", "Cumulative_Amount": "Balance (SGD)", "Account_Type": "Account"},
+                color_discrete_map={
+                    "OA": "#1DB954",
+                    "SA": "#4ADE80",
+                    "MA": "#F59E0B",
+                },
+            )
+            fig_cpf = style_fig(fig_cpf)
+            st.plotly_chart(fig_cpf, use_container_width=True, config={"displayModeBar": False})
+
+    with c2:
+        if {"month_year", "Fear_and_Greed_Index"}.issubset(monthly_df.columns):
+            fig_fg = px.area(
+                monthly_df,
+                x="month_year",
+                y="Fear_and_Greed_Index",
+                title="Market Fear & Greed Index",
+                color_discrete_sequence=["#4ADE80"],
+            )
+            fig_fg = style_fig(fig_fg)
+            st.plotly_chart(fig_fg, use_container_width=True, config={"displayModeBar": False})
+
+with tab3:
+    st.subheader("Monthly Total Assets & Summary")
+    st.dataframe(monthly_desc, use_container_width=True)
+    st.subheader("CPF Monthly Breakdown (OA, SA, MA)")
+    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
+
+with tab4:
