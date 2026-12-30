@@ -1138,8 +1138,8 @@ with tab1:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
 with tab3:
-    if cpf_breakdown_df.empty:
-        st.warning("No CPF data found in data/processed/summary.csv.")
+    if cpf_breakdown_df.empty and cpf_cum_df.empty:
+        st.warning("No CPF data found in data/processed/summary.csv or grouped_monthly.csv.")
     else:
         cpf_df = cpf_breakdown_df.copy()
         cpf_df["Code"] = cpf_df["Code"].astype(str).str.strip().str.upper()
@@ -1156,174 +1156,167 @@ with tab3:
             st.subheader("CPF Breakdown & Activity")
         with cpf_yr_col:
             selected_cpf_year = st.selectbox(
-                "CPF Year (Pie Chart)",
+                "CPF Year",
                 options=cpf_years,
                 index=default_cpf_idx,
                 key="cpf_year_select",
             )
 
-    left_cpf, right_cpf = st.columns([1.15, 1.85])
+        # ==========================================
+        # ROW 1: Stacked Cumulative CPF Bar Chart (Left) + CON Pie Chart (Right)
+        # ==========================================
+        top_cpf_left, top_cpf_right = st.columns([1.75, 1.0])
 
-    # ------------------------------------------
-    # Left: Pie Chart of OA, SA, MA when Code == "CON"
-    # ------------------------------------------
-    with left_cpf:
-        con_df = cpf_df[
-            (cpf_df["Code"] == "CON") & (cpf_df["Year"] == selected_cpf_year)
-        ]
-        con_summary = (
-            con_df.groupby("Account_Type", as_index=False)["Amount"]
-            .sum()
-        )
-        con_summary = con_summary[con_summary["Amount"] > 0]
+        with top_cpf_left:
+            if not cpf_cum_df.empty:
+                cpf_cum_df["Account_Type"] = cpf_cum_df["Account_Type"].astype(str).str.strip().str.upper()
 
-        if not con_summary.empty:
-            fig_con_pie = px.pie(
-                con_summary,
-                names="Account_Type",
-                values="Amount",
-                hole=0.52,
-                title=f"CPF Contributions by Account ({selected_cpf_year} • CON)",
-                color="Account_Type",
-                color_discrete_map={
-                    "OA": "#1DB954",
-                    "SA": "#4ADE80",
-                    "MA": "#F59E0B",
-                },
+                # Latest completed month OA, MA, SA values
+                latest_cpf_date = cpf_cum_df["month_year"].max()
+                latest_cpf_label = latest_cpf_date.strftime("%b %Y")
+                latest_cpf_rows = cpf_cum_df[cpf_cum_df["month_year"] == latest_cpf_date]
+
+                oa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "OA", "Cumulative_Amount"].sum()
+                ma_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "MA", "Cumulative_Amount"].sum()
+                sa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "SA", "Cumulative_Amount"].sum()
+
+                # Filter stacked bar chart to selected year (defaults to this year: 2026)
+                yr_cpf_cum = cpf_cum_df[cpf_cum_df["month_year"].dt.year == selected_cpf_year].copy()
+                yr_cpf_cum["Month_Label"] = yr_cpf_cum["month_year"].dt.strftime("%b %Y")
+
+                if not yr_cpf_cum.empty:
+                    fig_cpf_stack = px.bar(
+                        yr_cpf_cum,
+                        x="Month_Label",
+                        y="Cumulative_Amount",
+                        color="Account_Type",
+                        barmode="stack",
+                        title=(
+                            f"Cumulative CPF Balance ({selected_cpf_year}) • "
+                            f"{latest_cpf_label}: OA S${oa_val:,.0f} | MA S${ma_val:,.0f} | SA S${sa_val:,.0f}"
+                        ),
+                        labels={"Month_Label": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": "Account"},
+                        color_discrete_map={
+                            "OA": "#1DB954",
+                            "MA": "#F59E0B",
+                            "SA": "#4ADE80",
+                        },
+                        category_orders={"Account_Type": ["OA", "MA", "SA"]},
+                    )
+                    fig_cpf_stack.update_traces(
+                        hovertemplate="%{x} • %{fullData.name}: S$%{y:,.0f}<extra></extra>"
+                    )
+
+                    yr_cpf_totals = (
+                        yr_cpf_cum.groupby("Month_Label", sort=False, as_index=False)["Cumulative_Amount"]
+                        .sum()
+                    )
+                    fig_cpf_stack.add_trace(
+                        go.Scatter(
+                            x=yr_cpf_totals["Month_Label"],
+                            y=yr_cpf_totals["Cumulative_Amount"],
+                            mode="text",
+                            text=yr_cpf_totals["Cumulative_Amount"].apply(lambda v: f"S${v:,.0f}"),
+                            textposition="top center",
+                            cliponaxis=False,
+                            textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+
+                    fig_cpf_stack = style_fig(fig_cpf_stack, height=400)
+                    max_cpf_y = yr_cpf_totals["Cumulative_Amount"].max() if not yr_cpf_totals.empty else 100
+                    fig_cpf_stack.update_layout(
+                        xaxis_title="Month",
+                        yaxis_title="Cumulative Balance (SGD)",
+                        margin=dict(t=60, b=30, l=15, r=20),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                        yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cpf_y * 1.18]),
+                    )
+                    st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
+                else:
+                    st.info(f"No cumulative CPF records found for {selected_cpf_year}.")
+
+        with top_cpf_right:
+            con_df = cpf_df[
+                (cpf_df["Code"] == "CON") & (cpf_df["Year"] == selected_cpf_year)
+            ]
+            con_summary = (
+                con_df.groupby("Account_Type", as_index=False)["Amount"]
+                .sum()
             )
-            fig_con_pie.update_traces(
-                texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
-                textposition="outside",
-                textfont=dict(color="#F5F5F5", size=12),
-                outsidetextfont=dict(color="#F5F5F5", size=12),
-                marker=dict(line=dict(color="#181818", width=2)),
-                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
-            )
-            fig_con_pie = style_fig(fig_con_pie, height=400)
-            fig_con_pie.update_layout(
-                showlegend=False,
-                margin=dict(t=60, b=40, l=40, r=40),
-            )
-            st.plotly_chart(fig_con_pie, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info(f"No CON contribution records found for {selected_cpf_year}.")
+            con_summary = con_summary[con_summary["Amount"] > 0]
 
-    # ------------------------------------------
-    # Right: Sum of Amount for Each Code by Year (Excluding CON and BAL)
-    # ------------------------------------------
-    with right_cpf:
-        other_codes_df = cpf_df[~cpf_df["Code"].isin(["CON", "BAL"])].copy()
-        code_yr_summary = (
-            other_codes_df.groupby(["Year", "Code"], as_index=False)["Amount"]
-            .sum()
-        )
-        # Keep codes with non-zero movement
-        code_yr_summary = code_yr_summary[code_yr_summary["Amount"] != 0]
-
-        if not code_yr_summary.empty:
-            code_yr_summary["Year_Str"] = code_yr_summary["Year"].astype(str)
-            fig_cpf_codes = px.bar(
-                code_yr_summary,
-                x="Year_Str",
-                y="Amount",
-                color="Code",
-                barmode="group",
-                text=code_yr_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
-                title="Annual CPF Movements by Code (Excluding CON & BAL)",
-                labels={"Year_Str": "Year", "Amount": "Total Amount (SGD)", "Code": "CPF Code"},
-                color_discrete_sequence=["#1DB954", "#38BDF8", "#F59E0B", "#FB7185", "#A78BFA", "#4ADE80"],
-            )
-            fig_cpf_codes.update_traces(
-                textposition="outside",
-                cliponaxis=False,
-                textfont=dict(color="#F5F5F5", size=10),
-                hovertemplate="Year %{x} • %{fullData.name}: S$%{y:,.0f}<extra></extra>",
-            )
-            fig_cpf_codes = style_fig(fig_cpf_codes, height=400)
-            min_c = min(code_yr_summary["Amount"].min(), 0)
-            max_c = max(code_yr_summary["Amount"].max(), 0)
-            pad_c = max((max_c - min_c) * 0.18, 200)
-            fig_cpf_codes.update_layout(
-                xaxis_title="Year",
-                yaxis_title="Net Amount (SGD)",
-                margin=dict(t=65, b=35, l=15, r=15),
-                legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[min_c - pad_c, max_c + pad_c]),
-            )
-            st.plotly_chart(fig_cpf_codes, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info("No non-CON / non-BAL CPF transactions recorded.")
-
-    if not cpf_cum_df.empty:
-        cpf_cum_df["Account_Type"] = cpf_cum_df["Account_Type"].astype(str).str.strip().str.upper()
-        latest_cpf_date = cpf_cum_df["month_year"].max()
-        latest_cpf_label = latest_cpf_date.strftime("%b %Y")
-        latest_cpf_rows = cpf_cum_df[cpf_cum_df["month_year"] == latest_cpf_date]
-
-        oa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "OA", "Cumulative_Amount"].sum()
-        sa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "SA", "Cumulative_Amount"].sum()
-        ma_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "MA", "Cumulative_Amount"].sum()
-        total_cpf_latest = oa_val + sa_val + ma_val
-
-        # Latest Month Account Balance Cards (Total, OA, SA, MA)
-        c_tot, c_oa, c_sa, c_ma = st.columns(4)
-        c_tot.metric(f"Total CPF ({latest_cpf_label})", f"S${total_cpf_latest:,.0f}")
-        c_oa.metric(f"Ordinary Account (OA)", f"S${oa_val:,.0f}", f"{(oa_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
-        c_sa.metric(f"Special Account (SA)", f"S${sa_val:,.0f}", f"{(sa_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
-        c_ma.metric(f"MediSave Account (MA)", f"S${ma_val:,.0f}", f"{(ma_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
+            if not con_summary.empty:
+                fig_con_pie = px.pie(
+                    con_summary,
+                    names="Account_Type",
+                    values="Amount",
+                    hole=0.52,
+                    title=f"CPF Contributions ({selected_cpf_year} • CON)",
+                    color="Account_Type",
+                    color_discrete_map={
+                        "OA": "#1DB954",
+                        "MA": "#F59E0B",
+                        "SA": "#4ADE80",
+                    },
+                )
+                fig_con_pie.update_traces(
+                    texttemplate="%{label}<br>S$%{value:,.0f} (%{percent})",
+                    textposition="outside",
+                    textfont=dict(color="#F5F5F5", size=11),
+                    outsidetextfont=dict(color="#F5F5F5", size=11),
+                    marker=dict(line=dict(color="#181818", width=2)),
+                    hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+                )
+                fig_con_pie = style_fig(fig_con_pie, height=400)
+                fig_con_pie.update_layout(
+                    showlegend=False,
+                    margin=dict(t=60, b=40, l=45, r=45),
+                )
+                st.plotly_chart(fig_con_pie, use_container_width=True, config={"displayModeBar": False})
+            else:
+                st.info(f"No CON contribution records found for {selected_cpf_year}.")
 
         st.write("")
 
-        # Stacked Bar Chart of Cumulative Amount Across Month-Year
-        fig_cpf_stack = px.bar(
-            cpf_cum_df,
-            x="month_year",
-            y="Cumulative_Amount",
-            color="Account_Type",
-            barmode="stack",
-            title="Cumulative CPF Balance by Account Over Time (SGD)",
-            labels={"month_year": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": "Account"},
-            color_discrete_map={
-                "OA": "#1DB954",
-                "SA": "#4ADE80",
-                "MA": "#F59E0B",
-            },
-            category_orders={"Account_Type": ["OA", "SA", "MA"]},
-        )
-        fig_cpf_stack.update_traces(
-            hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>"
+        # ==========================================
+        # ROW 2: Annual CPF Movements by Code Table (Excluding CON & BAL)
+        # ==========================================
+        st.markdown(
+            "<div style='color:#F5F5F5; font-size:1.1rem; font-weight:700; margin: 4px 0 10px 2px;'>"
+            "Annual CPF Movements by Code (Excluding CON & BAL)"
+            "</div>",
+            unsafe_allow_html=True,
         )
 
-        # Add total labels at every year-end (Dec) + latest completed month
-        cpf_totals_mo = (
-            cpf_cum_df.groupby("month_year", as_index=False)["Cumulative_Amount"]
-            .sum()
-        )
-        cpf_ye = cpf_totals_mo[
-            (cpf_totals_mo["month_year"].dt.month == 12)
-            | (cpf_totals_mo["month_year"] == latest_cpf_date)
-        ]
-        fig_cpf_stack.add_trace(
-            go.Scatter(
-                x=cpf_ye["month_year"],
-                y=cpf_ye["Cumulative_Amount"],
-                mode="text",
-                text=cpf_ye["Cumulative_Amount"].apply(lambda v: f"S${v:,.0f}"),
-                textposition="top center",
-                cliponaxis=False,
-                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
-                showlegend=False,
-                hoverinfo="skip",
+        other_codes_df = cpf_df[~cpf_df["Code"].isin(["CON", "BAL"])].copy()
+        if not other_codes_df.empty:
+            code_pivot = (
+                other_codes_df.pivot_table(
+                    index="Code",
+                    columns="Year",
+                    values="Amount",
+                    aggfunc="sum",
+                    fill_value=0.0,
+                )
             )
-        )
+            # Sort year columns ascending and add All-Time Total column
+            year_cols = sorted(code_pivot.columns.tolist())
+            code_pivot = code_pivot[year_cols]
+            code_pivot["Total"] = code_pivot.sum(axis=1)
 
-        fig_cpf_stack = style_fig(fig_cpf_stack, height=380)
-        max_cpf_y = cpf_totals_mo["Cumulative_Amount"].max() if not cpf_totals_mo.empty else 100
-        fig_cpf_stack.update_layout(
-            xaxis_title="Month",
-            yaxis_title="Cumulative Balance (SGD)",
-            margin=dict(t=60, b=30, l=15, r=20),
-            legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-            yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cpf_y * 1.16]),
-        )
-        st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
+            # Format all dollar columns cleanly (e.g., S$3,875 or -S$34,262)
+            def fmt_sgd_cell(v):
+                if v == 0:
+                    return "—"
+                return f"S${v:,.0f}" if v > 0 else f"-S${abs(v):,.0f}"
+
+            formatted_pivot = code_pivot.map(fmt_sgd_cell)
+            formatted_pivot.columns = [str(c) for c in formatted_pivot.columns]
+            formatted_pivot.index.name = "CPF Code"
+
+            st.dataframe(formatted_pivot, use_container_width=True)
+        else:
+            st.info("No non-CON / non-BAL CPF transactions recorded.")
