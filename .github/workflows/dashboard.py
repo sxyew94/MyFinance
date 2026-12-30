@@ -70,18 +70,24 @@ st.markdown(
     ul[role="listbox"] li:hover {
         background-color: #222222 !important;
     }
-
-    /* Tabs Styling */
+    /* Tabs Styling (Larger Font + Green Active Text & Bottom Bar) */
+    button[data-baseweb="tab"] p {
+        font-size: 1.15rem !important;
+        font-weight: 700 !important;
+    }
     button[data-baseweb="tab"] {
         color: #A3A3A3 !important;
-        font-weight: 600;
+        padding: 8px 16px !important;
     }
     button[data-baseweb="tab"]:hover {
         color: #4ADE80 !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
         color: #1DB954 !important;
-        border-bottom-color: #1DB954 !important;
+    }
+    div[data-baseweb="tab-highlight"] {
+        background-color: #1DB954 !important;
+        height: 3px !important;
     }
 
     /* Subtle Divider */
