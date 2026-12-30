@@ -708,6 +708,24 @@ with tab4:
 with tab4:
     if expense_df.empty:
         st.warning("No completed expense data found in data/processed/gsheet_expense.csv.")
-    else:
-        ...
+        fig_cat = go.Figure(
+            go.Bar(
+                x=cat_summary["Category"],
+                y=cat_summary["Amount"],
+                marker_color=bar_colors,
+                text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
+                textposition="outside",
+                textfont=dict(color="#F5F5F5", size=11),
+                hovertemplate="%{x}: S$%{y:,.0f}<extra></extra>",
+            )
+        )
+        fig_cat = style_fig(fig_cat)
+        max_cat_y = cat_summary["Amount"].max() if not cat_summary.empty else 100
+        fig_cat.update_layout(
+            title=f"Expenses by Category ({selected_exp_year} • Top 3 Highlighted)",
+            xaxis_title="Category",
+            yaxis_title="Total Spend (SGD)",
+            yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_y * 1.15]),
+        )
+        st.plotly_chart(fig_cat, use_container_width=True)
 
