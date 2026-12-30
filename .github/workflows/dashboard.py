@@ -1254,77 +1254,76 @@ with tab3:
         else:
             st.info("No non-CON / non-BAL CPF transactions recorded.")
 
-        if not cpf_cum_df.empty:
-            cpf_cum_df["Account_Type"] = cpf_cum_df["Account_Type"].astype(str).str.strip().str.upper()
-            latest_cpf_date = cpf_cum_df["month_year"].max()
-            latest_cpf_label = latest_cpf_date.strftime("%b %Y")
-            latest_cpf_rows = cpf_cum_df[cpf_cum_df["month_year"] == latest_cpf_date]
-    
-            oa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "OA", "Cumulative_Amount"].sum()
-            sa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "SA", "Cumulative_Amount"].sum()
-            ma_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "MA", "Cumulative_Amount"].sum()
-            total_cpf_latest = oa_val + sa_val + ma_val
-    
-            # Latest Month Account Balance Cards (Total, OA, SA, MA)
-            c_tot, c_oa, c_sa, c_ma = st.columns(4)
-            c_tot.metric(f"Total CPF ({latest_cpf_label})", f"S${total_cpf_latest:,.0f}")
-            c_oa.metric(f"Ordinary Account (OA)", f"S${oa_val:,.0f}", f"{(oa_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
-            c_sa.metric(f"Special Account (SA)", f"S${sa_val:,.0f}", f"{(sa_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
-            c_ma.metric(f"MediSave Account (MA)", f"S${ma_val:,.0f}", f"{(ma_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
-    
-            st.write("")
+    if not cpf_cum_df.empty:
+        cpf_cum_df["Account_Type"] = cpf_cum_df["Account_Type"].astype(str).str.strip().str.upper()
+        latest_cpf_date = cpf_cum_df["month_year"].max()
+        latest_cpf_label = latest_cpf_date.strftime("%b %Y")
+        latest_cpf_rows = cpf_cum_df[cpf_cum_df["month_year"] == latest_cpf_date]
 
-            # Stacked Bar Chart of Cumulative Amount Across Month-Year
-            fig_cpf_stack = px.bar(
-                cpf_cum_df,
-                x="month_year",
-                y="Cumulative_Amount",
-                color="Account_Type",
-                barmode="stack",
-                title="Cumulative CPF Balance by Account Over Time (SGD)",
-                labels={"month_year": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": "Account"},
-                color_discrete_map={
-                    "OA": "#1DB954",
-                    "SA": "#4ADE80",
-                    "MA": "#F59E0B",
-                },
-                category_orders={"Account_Type": ["OA", "SA", "MA"]},
-            )
-            fig_cpf_stack.update_traces(
-                hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>"
-            )
-    
-            # Add total labels at every year-end (Dec) + latest completed month
-            cpf_totals_mo = (
-                cpf_cum_df.groupby("month_year", as_index=False)["Cumulative_Amount"]
-                .sum()
-            )
-            cpf_ye = cpf_totals_mo[
-                (cpf_totals_mo["month_year"].dt.month == 12)
-                | (cpf_totals_mo["month_year"] == latest_cpf_date)
-            ]
-            fig_cpf_stack.add_trace(
-                go.Scatter(
-                    x=cpf_ye["month_year"],
-                    y=cpf_ye["Cumulative_Amount"],
-                    mode="text",
-                    text=cpf_ye["Cumulative_Amount"].apply(lambda v: f"S${v:,.0f}"),
-                    textposition="top center",
-                    cliponaxis=False,
-                    textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
-                    showlegend=False,
-                    hoverinfo="skip",
-                )
-            )
-    
-            fig_cpf_stack = style_fig(fig_cpf_stack, height=380)
-            max_cpf_y = cpf_totals_mo["Cumulative_Amount"].max() if not cpf_totals_mo.empty else 100
-            fig_cpf_stack.update_layout(
-                xaxis_title="Month",
-                yaxis_title="Cumulative Balance (SGD)",
-                margin=dict(t=60, b=30, l=15, r=20),
-                legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cpf_y * 1.16]),
-            )
-            st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
+        oa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "OA", "Cumulative_Amount"].sum()
+        sa_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "SA", "Cumulative_Amount"].sum()
+        ma_val = latest_cpf_rows.loc[latest_cpf_rows["Account_Type"] == "MA", "Cumulative_Amount"].sum()
+        total_cpf_latest = oa_val + sa_val + ma_val
 
+        # Latest Month Account Balance Cards (Total, OA, SA, MA)
+        c_tot, c_oa, c_sa, c_ma = st.columns(4)
+        c_tot.metric(f"Total CPF ({latest_cpf_label})", f"S${total_cpf_latest:,.0f}")
+        c_oa.metric(f"Ordinary Account (OA)", f"S${oa_val:,.0f}", f"{(oa_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
+        c_sa.metric(f"Special Account (SA)", f"S${sa_val:,.0f}", f"{(sa_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
+        c_ma.metric(f"MediSave Account (MA)", f"S${ma_val:,.0f}", f"{(ma_val / total_cpf_latest * 100):.1f}% of CPF" if total_cpf_latest > 0 else None)
+
+        st.write("")
+
+        # Stacked Bar Chart of Cumulative Amount Across Month-Year
+        fig_cpf_stack = px.bar(
+            cpf_cum_df,
+            x="month_year",
+            y="Cumulative_Amount",
+            color="Account_Type",
+            barmode="stack",
+            title="Cumulative CPF Balance by Account Over Time (SGD)",
+            labels={"month_year": "Month", "Cumulative_Amount": "Cumulative Balance (SGD)", "Account_Type": "Account"},
+            color_discrete_map={
+                "OA": "#1DB954",
+                "SA": "#4ADE80",
+                "MA": "#F59E0B",
+            },
+            category_orders={"Account_Type": ["OA", "SA", "MA"]},
+        )
+        fig_cpf_stack.update_traces(
+            hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>"
+        )
+
+        # Add total labels at every year-end (Dec) + latest completed month
+        cpf_totals_mo = (
+            cpf_cum_df.groupby("month_year", as_index=False)["Cumulative_Amount"]
+            .sum()
+        )
+        cpf_ye = cpf_totals_mo[
+            (cpf_totals_mo["month_year"].dt.month == 12)
+            | (cpf_totals_mo["month_year"] == latest_cpf_date)
+        ]
+        fig_cpf_stack.add_trace(
+            go.Scatter(
+                x=cpf_ye["month_year"],
+                y=cpf_ye["Cumulative_Amount"],
+                mode="text",
+                text=cpf_ye["Cumulative_Amount"].apply(lambda v: f"S${v:,.0f}"),
+                textposition="top center",
+                cliponaxis=False,
+                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
+
+        fig_cpf_stack = style_fig(fig_cpf_stack, height=380)
+        max_cpf_y = cpf_totals_mo["Cumulative_Amount"].max() if not cpf_totals_mo.empty else 100
+        fig_cpf_stack.update_layout(
+            xaxis_title="Month",
+            yaxis_title="Cumulative Balance (SGD)",
+            margin=dict(t=60, b=30, l=15, r=20),
+            legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+            yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cpf_y * 1.16]),
+        )
+        st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
