@@ -829,5 +829,5 @@ with tab4:
                 yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.18]),
             )
             st.plotly_chart(fig_mo_exp, use_container_width=True, config={"displayModeBar": False})
-                st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+            st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
