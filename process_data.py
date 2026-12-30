@@ -459,5 +459,5 @@ for col in ["CPF", "salary", "saving", "Total_Expense"]:
     if col in monthly_investment_summary.columns:
         monthly_investment_summary[col] = monthly_investment_summary[col].fillna(0.0)
 
-monthly_investment_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
-print(monthly_investment_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense"]].head())
+monthly_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
+print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense"]].head())
