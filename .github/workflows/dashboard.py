@@ -563,12 +563,55 @@ with tab4:
             exp_arrow = "▼"
             exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:.1f}% vs {selected_exp_year - 1})"
 
-        # KPI Row: Average Monthly Expense Card
-         # --- ROW 1: Stacked KPIs (Left) + Monthly Expenses Bar Chart (Right) ---
+             # Build Monthly Expense Bar Chart first so it can sit in Row 1
+        yr_monthly_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == selected_exp_year].copy()
+        yr_monthly_df = yr_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
+
+        fig_mo_exp = None
+        if not yr_monthly_df.empty:
+            yr_monthly_df["Month_Label"] = yr_monthly_df["month_year"].dt.strftime("%b %Y")
+            month_bar_colors = [
+                "#FB7185" if row["Total_Expense"] > row["Budget_Limit"] else "#1DB954"
+                for _, row in yr_monthly_df.iterrows()
+            ]
+            fig_mo_exp = go.Figure()
+            fig_mo_exp.add_trace(
+                go.Bar(
+                    x=yr_monthly_df["Month_Label"],
+                    y=yr_monthly_df["Total_Expense"],
+                    name="Actual Expense",
+                    marker_color=month_bar_colors,
+                    text=yr_monthly_df["Total_Expense"].apply(lambda v: f"S${v:,.0f}"),
+                    textposition="outside",
+                    textfont=dict(color="#F5F5F5", size=10),
+                    customdata=yr_monthly_df["Budget_Limit"],
+                    hovertemplate="%{x}<br>Actual: S$%{y:,.0f}<br>Budget: S$%{customdata:,.0f}<extra></extra>",
+                )
+            )
+            fig_mo_exp.add_trace(
+                go.Scatter(
+                    x=yr_monthly_df["Month_Label"],
+                    y=yr_monthly_df["Budget_Limit"],
+                    name="Budget Limit",
+                    mode="lines+markers",
+                    line=dict(color="#F59E0B", width=2, dash="dash"),
+                    marker=dict(color="#F59E0B", size=5),
+                )
+            )
+            fig_mo_exp = style_fig(fig_mo_exp)
+            max_mo_y = max(yr_monthly_df["Total_Expense"].max(), yr_monthly_df["Budget_Limit"].max(), 100)
+            fig_mo_exp.update_layout(
+                title=f"Monthly Expenses vs. Budget ({selected_exp_year})",
+                yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_mo_y * 1.2]),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                height=315,
+                margin=dict(t=55, b=30, l=40, r=20),
+            )
+
+        # --- ROW 1: Stacked KPIs (Left) + Monthly Expenses Bar Chart (Right) ---
         r1_left, r1_right = st.columns([1.1, 2.4])
 
         with r1_left:
-            # KPI 1: Avg Monthly Expense
             st.markdown(
                 f"""
                 <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 18px; margin-bottom: 14px;">
@@ -586,7 +629,6 @@ with tab4:
                 unsafe_allow_html=True,
             )
 
-            # KPI 2: Total Spend
             st.markdown(
                 f"""
                 <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 18px;">
@@ -605,34 +647,11 @@ with tab4:
             )
 
         with r1_right:
-            fig_mo_exp.update_layout(height=315, margin=dict(t=55, b=30, l=40, r=20))
-            st.plotly_chart(fig_mo_exp, use_container_width=True)
-
-        with kpi_col2:
-            st.markdown(
-                f"""
-                <div style="
-                    background-color: #181818;
-                    border: 1px solid #2A2A2A;
-                    border-radius: 12px;
-                    padding: 20px;
-                ">
-                    <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 500; margin-bottom: 6px;">
-                        Total Spend ({selected_exp_year} • {curr_months_count} Months)
-                    </div>
-                    <div style="color: #F5F5F5; font-size: 2.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
-                        S${curr_yr_exp['Amount'].sum():,.0f}
-                    </div>
-                    <div style="color: #A3A3A3; font-size: 0.85rem;">
-                        Prior Year ({selected_exp_year - 1}) Avg: S${prev_avg_monthly:,.0f} / month
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            if fig_mo_exp is not None:
+                st.plotly_chart(fig_mo_exp, use_container_width=True)
 
         st.write("")
-
+        
         # ==========================================
         # Budget (Needs/Wants) x Type (Fix/Variable) Pie + Side Category Breakdown
         # ==========================================
