@@ -366,77 +366,135 @@ with k4:
 # ==========================================
 # Main Overview Pie Chart: Cash, CPF, Equities, Crypto (Supports Negative Cash/Margin)
 # ==========================================
-inv_mo = inv_summary_df[inv_summary_df["month_year"] == curr_date].copy()
-inv_mo["Brokers_Clean"] = inv_mo["Brokers"].astype(str).str.strip().str.lower()
+# ==========================================
+# Main Overview Row: Total Assets Distribution (Left) + Asset & Margin Pie (Right)
+# ==========================================
+ov_left, ov_right = st.columns([1.55, 1.0])
 
-# Raw signed values
-non_crypto = inv_mo[inv_mo["Brokers_Clean"] != "crypto"]
-equities_raw = (non_crypto["ending_total_assets"] - non_crypto["ending_cash_balance"]).sum()
-
-crypto_rows = inv_mo[inv_mo["Brokers_Clean"] == "crypto"]
-crypto_raw = (crypto_rows["ending_total_assets"] - crypto_rows["ending_cash_balance"]).sum()
-
-cash_raw = curr_row["ending_cash_balance"] + curr_row["saving"]
-cpf_raw = curr_row["CPF"]
-
-raw_items = [
-    ("Cash", cash_raw, "#F59E0B"),
-    ("CPF", cpf_raw, "#4ADE80"),
-    ("Equities", equities_raw, "#1DB954"),
-    ("Crypto", crypto_raw, "#38BDF8"),
-]
-
-# Build rows using abs() for slice angle, keeping true signed text & coral-red (#FB7185) for negatives
-pie_rows = []
-for name, val, default_col in raw_items:
-    if val == 0:
-        continue
-    if val < 0:
-        label_name = f"{name} (Margin)" if name == "Cash" else f"{name} (Negative)"
-        signed_str = f"-S${abs(val):,.0f}"
-        slice_col = "#FB7185"  # Coral-rose alert color for negative values
-    else:
-        label_name = name
-        signed_str = f"S${val:,.0f}"
-        slice_col = default_col
-
-    pie_rows.append({
-        "Label": label_name,
-        "Abs_Amount": abs(val),
-        "Signed_Str": signed_str,
-        "Color": slice_col,
+with ov_left:
+    assets_melted = monthly_df.melt(
+        id_vars=["month_year"],
+        value_vars=["ending_total_assets", "CPF", "saving"],
+        var_name="Category",
+        value_name="Amount_SGD",
+    )
+    assets_melted["Category"] = assets_melted["Category"].replace({
+        "ending_total_assets": "Investment",
+        "CPF": "CPF",
+        "saving": "Savings",
     })
+    fig_assets = px.area(
+        assets_melted,
+        x="month_year",
+        y="Amount_SGD",
+        color="Category",
+        title="Total Assets Distribution Over Time (SGD)",
+        labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
+        color_discrete_map={
+            "Investment": "#1DB954",
+            "CPF": "#4ADE80",
+            "Savings": "#F59E0B",
+        },
+    )
+    fig_assets.update_traces(hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>")
 
-asset_mix_df = pd.DataFrame(pie_rows)
+    ye_df = monthly_df[
+        (monthly_df["month_year"].dt.month == 12)
+        | (monthly_df["month_year"] == monthly_df["month_year"].max())
+    ].copy()
+    ye_df["Year_End_Total"] = ye_df["ending_total_assets"] + ye_df["CPF"] + ye_df["saving"]
 
-if not asset_mix_df.empty:
-    fig_asset_pie = go.Figure(
-        go.Pie(
-            labels=asset_mix_df["Label"],
-            values=asset_mix_df["Abs_Amount"],
-            hole=0.52,
-            marker=dict(
-                colors=asset_mix_df["Color"],
-                line=dict(color="#181818", width=2),
-            ),
-            customdata=asset_mix_df["Signed_Str"],
-            texttemplate="%{label}<br>%{customdata} (%{percent})",
-            textposition="outside",
-            textfont=dict(color="#F5F5F5", size=12),
-            outsidetextfont=dict(color="#F5F5F5", size=12),
-            hovertemplate="%{label}: %{customdata}<extra></extra>",
+    fig_assets.add_trace(
+        go.Scatter(
+            x=ye_df["month_year"],
+            y=ye_df["Year_End_Total"],
+            mode="markers+text",
+            text=ye_df["Year_End_Total"].apply(lambda v: f"S${v:,.0f}"),
+            textposition="top left",
+            cliponaxis=False,
+            textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+            marker=dict(color="#F5F5F5", size=6),
+            showlegend=False,
+            hovertemplate="Year-End Total: S$%{y:,.0f}<extra></extra>",
         )
     )
-    fig_asset_pie = style_fig(fig_asset_pie, height=350)
-    fig_asset_pie.update_layout(
-        title=f"Asset & Margin Breakdown ({selected_month_str})",
-        showlegend=False,
-        margin=dict(t=55, b=40, l=40, r=40),
-    )
-    st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
+    fig_assets = style_fig(fig_assets, height=360)
+    max_y = (monthly_df["ending_total_assets"] + monthly_df["CPF"] + monthly_df["saving"]).max()
+    fig_assets.update_layout(margin=dict(t=60, b=30, l=15, r=30))
+    fig_assets.update_yaxes(tickprefix="S$", tickformat=",.0f", range=[0, max_y * 1.18])
+    st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
+
+with ov_right:
+    inv_mo = inv_summary_df[inv_summary_df["month_year"] == curr_date].copy()
+    inv_mo["Brokers_Clean"] = inv_mo["Brokers"].astype(str).str.strip().str.lower()
+
+    non_crypto = inv_mo[inv_mo["Brokers_Clean"] != "crypto"]
+    equities_raw = (non_crypto["ending_total_assets"] - non_crypto["ending_cash_balance"]).sum()
+
+    crypto_rows = inv_mo[inv_mo["Brokers_Clean"] == "crypto"]
+    crypto_raw = (crypto_rows["ending_total_assets"] - crypto_rows["ending_cash_balance"]).sum()
+
+    cash_raw = curr_row["ending_cash_balance"] + curr_row["saving"]
+    cpf_raw = curr_row["CPF"]
+
+    raw_items = [
+        ("Cash", cash_raw, "#F59E0B"),
+        ("CPF", cpf_raw, "#4ADE80"),
+        ("Equities", equities_raw, "#1DB954"),
+        ("Crypto", crypto_raw, "#38BDF8"),
+    ]
+
+    pie_rows = []
+    for name, val, default_col in raw_items:
+        if val == 0:
+            continue
+        if val < 0:
+            label_name = f"{name} (Margin)" if name == "Cash" else f"{name} (Negative)"
+            signed_str = f"-S${abs(val):,.0f}"
+            slice_col = "#FB7185"
+        else:
+            label_name = name
+            signed_str = f"S${val:,.0f}"
+            slice_col = default_col
+
+        pie_rows.append({
+            "Label": label_name,
+            "Abs_Amount": abs(val),
+            "Signed_Str": signed_str,
+            "Color": slice_col,
+        })
+
+    asset_mix_df = pd.DataFrame(pie_rows)
+
+    if not asset_mix_df.empty:
+        fig_asset_pie = go.Figure(
+            go.Pie(
+                labels=asset_mix_df["Label"],
+                values=asset_mix_df["Abs_Amount"],
+                hole=0.52,
+                marker=dict(
+                    colors=asset_mix_df["Color"],
+                    line=dict(color="#181818", width=2),
+                ),
+                customdata=asset_mix_df["Signed_Str"],
+                texttemplate="%{label}<br>%{customdata} (%{percent})",
+                textposition="outside",
+                textfont=dict(color="#F5F5F5", size=11),
+                outsidetextfont=dict(color="#F5F5F5", size=11),
+                hovertemplate="%{label}: %{customdata}<extra></extra>",
+            )
+        )
+        fig_asset_pie = style_fig(fig_asset_pie, height=360)
+        fig_asset_pie.update_layout(
+            title=f"Asset & Margin Breakdown ({selected_month_str})",
+            showlegend=False,
+            margin=dict(t=60, b=40, l=45, r=45),
+        )
+        st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
 st.divider()
+
 
 # ==========================================
 # Dashboard Tabs
