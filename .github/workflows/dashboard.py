@@ -71,21 +71,23 @@ st.markdown(
         background-color: #222222 !important;
     }
     /* Tabs Styling (Larger Font + Green Active Text & Bottom Bar) */
-    button[data-baseweb="tab"] p {
-        font-size: 1.15rem !important;
+    div[data-testid="stTabs"] button[role="tab"] {
+        color: #A3A3A3 !important;
+        padding: 10px 18px !important;
+    }
+    div[data-testid="stTabs"] button[role="tab"] [data-testid="stMarkdownContainer"] p {
+        font-size: 1.2rem !important;
         font-weight: 700 !important;
     }
-    button[data-baseweb="tab"] {
-        color: #A3A3A3 !important;
-        padding: 8px 16px !important;
-    }
-    button[data-baseweb="tab"]:hover {
+    div[data-testid="stTabs"] button[role="tab"]:hover,
+    div[data-testid="stTabs"] button[role="tab"]:hover p {
         color: #4ADE80 !important;
     }
-    button[data-baseweb="tab"][aria-selected="true"] {
+    div[data-testid="stTabs"] button[role="tab"][aria-selected="true"],
+    div[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p {
         color: #1DB954 !important;
     }
-    div[data-baseweb="tab-highlight"] {
+    div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
         background-color: #1DB954 !important;
         height: 3px !important;
     }
