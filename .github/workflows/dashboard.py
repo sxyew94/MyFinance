@@ -420,7 +420,7 @@ with tab1:
         # Add headroom at the top so year-end labels don't get clipped
         max_y = (monthly_df["ending_total_assets"] + monthly_df["CPF"] + monthly_df["saving"]).max()
         fig_assets.update_yaxes(range=[0, max_y * 1.15])
-        st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False}), config={"displayModeBar": False})
+        st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
 
     with right:
         # Filter summary.csv for CPF Contributions (Code == 'CON') in the selected month
