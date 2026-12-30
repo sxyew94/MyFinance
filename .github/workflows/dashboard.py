@@ -1327,7 +1327,7 @@ with tab3:
         # ==========================================
         st.markdown(
             "<div style='color:#F5F5F5; font-size:1.1rem; font-weight:700; margin: 4px 0 10px 2px;'>"
-            "Annual CPF Movements by Code (Excluding CON & BAL)"
+            "Annual CPF Movements"
             "</div>",
             unsafe_allow_html=True,
         )
