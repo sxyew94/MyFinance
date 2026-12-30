@@ -3,136 +3,206 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-st.set_page_config(page_title="MyFinance Portfolio Dashboard", layout="wide")
+st.set_page_config(page_title="MyFinance Personal Wealth Dashboard", layout="wide")
 
-@st.cache_data(ttl=300)  # Refreshes cached CSVs every 5 minutes
+@st.cache_data(ttl=300)
 def load_data():
-    combined_df = pd.read_csv("data/processed/combined_df.csv")
-    combined_summary = pd.read_csv("data/processed/combined_summary.csv")
-    investment_summary = pd.read_csv("data/processed/investment_summary.csv")
+    monthly_df = pd.read_csv("data/processed/monthly_summary.csv")
+    cpf_breakdown_df = pd.read_csv("data/processed/summary.csv")
 
-    if "month_year" in combined_summary.columns:
-        combined_summary["month_year"] = pd.to_datetime(combined_summary["month_year"])
-        combined_summary = combined_summary.sort_values("month_year")
+    for df in (monthly_df, cpf_breakdown_df):
+        if "month_year" in df.columns:
+            df["month_year"] = pd.to_datetime(df["month_year"])
 
-    return combined_df, combined_summary, investment_summary
+    monthly_df = monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
+    cpf_breakdown_df = cpf_breakdown_df.sort_values("month_year", ascending=True).reset_index(drop=True)
 
-combined_df, combined_summary, investment_summary = load_data()
+    # Ensure numeric columns exist and convert cleanly
+    num_cols = [
+        "ending_total_assets",
+        "ending_cash_balance",
+        "saving",
+        "CPF",
+        "salary",
+        "Total_Expense",
+        "Expense_Ratio",
+    ]
+    for col in num_cols:
+        if col not in monthly_df.columns:
+            monthly_df[col] = 0.0
+        monthly_df[col] = pd.to_numeric(monthly_df[col], errors="coerce").fillna(0.0)
+
+    # Total Assets = Ending Total Assets + Ending Cash Balance + Bank Savings + CPF
+    monthly_df["Total_Assets"] = (
+        monthly_df["ending_total_assets"]
+        + monthly_df["ending_cash_balance"]
+        + monthly_df["saving"]
+        + monthly_df["CPF"]
+    )
+    monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
+
+    return monthly_df, cpf_breakdown_df
+
+monthly_df, cpf_breakdown_df = load_data()
+
+if monthly_df.empty:
+    st.warning("No data found in data/processed/monthly_investment_summary.csv.")
+    st.stop()
 
 # ==========================================
-# Sidebar Filters
+# Top Header & Inline Month Selector (Defaults to Last Month)
 # ==========================================
-st.sidebar.header("Filters")
-filtered_df = combined_df.copy()
+monthly_desc = monthly_df.sort_values("month_year", ascending=False).reset_index(drop=True)
+month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
+default_idx = 1 if len(month_options) >= 2 else 0
 
-if "Brokers" in filtered_df.columns:
-    brokers = sorted(filtered_df["Brokers"].dropna().unique())
-    selected_brokers = st.sidebar.multiselect("Brokers", brokers, default=brokers)
-    filtered_df = filtered_df[filtered_df["Brokers"].isin(selected_brokers)]
+title_col, filter_col = st.columns([3, 1])
+with title_col:
+    st.title("MyFinance Personal Wealth Dashboard")
+with filter_col:
+    st.write("")
+    selected_month_str = st.selectbox(
+        "Select Month",
+        options=month_options,
+        index=default_idx,
+    )
 
-if "security_type" in filtered_df.columns:
-    sec_types = sorted(filtered_df["security_type"].dropna().unique())
-    selected_sec = st.sidebar.multiselect("Security Type", sec_types, default=sec_types)
-    filtered_df = filtered_df[filtered_df["security_type"].isin(selected_sec)]
-
-if "stock_type" in filtered_df.columns:
-    sectors = sorted(filtered_df["stock_type"].dropna().unique())
-    selected_sectors = st.sidebar.multiselect("Sector / Category", sectors, default=sectors)
-    filtered_df = filtered_df[filtered_df["stock_type"].isin(selected_sectors)]
+sel_idx = month_options.index(selected_month_str)
+curr_row = monthly_desc.iloc[sel_idx]
+prev_row = monthly_desc.iloc[sel_idx + 1] if (sel_idx + 1) < len(monthly_desc) else curr_row
 
 # ==========================================
-# Header & Top KPIs
+# Top KPI Cards
 # ==========================================
-# Pull Last Month's Ending Total Assets (second-to-last row in combined_summary)
-last_month_assets = 0.0
-prev_month_assets = 0.0
-last_month_label = "Last Month"
+assets_val = curr_row["Total_Assets"]
+assets_delta = assets_val - prev_row["Total_Assets"]
 
-if "ending_total_assets" in combined_summary.columns:
-    valid_summary = combined_summary.dropna(subset=["ending_total_assets"]).copy()
-    valid_summary["ending_total_assets"] = pd.to_numeric(valid_summary["ending_total_assets"], errors="coerce")
-    valid_summary = valid_summary.dropna(subset=["ending_total_assets"])
+inv_val = curr_row["ending_total_assets"] + curr_row["ending_cash_balance"]
+inv_delta = inv_val - (prev_row["ending_total_assets"] + prev_row["ending_cash_balance"])
 
-    if len(valid_summary) >= 2:
-        last_month_assets = valid_summary["ending_total_assets"].iloc[-2]
-        prev_month_assets = valid_summary["ending_total_assets"].iloc[-3] if len(valid_summary) >= 3 else last_month_assets
-        if "month_year" in valid_summary.columns:
-            last_month_label = pd.to_datetime(valid_summary["month_year"].iloc[-2]).strftime("%b %Y")
-    elif len(valid_summary) == 1:
-        last_month_assets = valid_summary["ending_total_assets"].iloc[-1]
-        prev_month_assets = last_month_assets
+cpf_val = curr_row["CPF"]
+cpf_delta = cpf_val - prev_row["CPF"]
 
-asset_delta = last_month_assets - prev_month_assets
+sav_val = curr_row["saving"]
+sav_delta = sav_val - prev_row["saving"]
 
-k1.metric(f"Ending Total Assets ({last_month_label})", f"${last_month_assets:,.2f}", f"${asset_delta:+,.2f}")
-k2.metric("Total Trades / Rows", f"{len(filtered_df):,}")
-k3.metric("Win Rate", f"{win_rate:.1f}%")
-k4.metric("Latest Fear & Greed", f"{latest_fg:.0f}" if latest_fg is not None else "N/A")
+k1, k2, k3, k4 = st.columns(4)
+k1.metric(f"Assets ({selected_month_str})", f"S${assets_val:,.2f}", f"S${assets_delta:+,.2f}")
+k2.metric(f"Investments + Broker Cash ({selected_month_str})", f"S${inv_val:,.2f}", f"S${inv_delta:+,.2f}")
+k3.metric(f"CPF ({selected_month_str})", f"S${cpf_val:,.2f}", f"S${cpf_delta:+,.2f}")
+k4.metric(f"Savings ({selected_month_str})", f"S${sav_val:,.2f}", f"S${sav_delta:+,.2f}")
+
+st.divider()
 
 # ==========================================
 # Dashboard Tabs
 # ==========================================
-tab1, tab2, tab3 = st.tabs(["Performance & Benchmark", "P&L Breakdown", "Raw Data Tables"])
+tab1, tab2, tab3 = st.tabs(["Total Assets & Cash Flow", "Portfolio vs. S&P 500", "Raw Data Tables"])
 
 with tab1:
-    st.subheader("Portfolio vs. S&P 500 & Market Sentiment")
-    if {"month_year", "SP500_Cumulative_R"}.issubset(combined_summary.columns):
-        fig_sp = px.line(
-            combined_summary.drop_duplicates("month_year"),
-            x="month_year",
-            y="SP500_Cumulative_R",
-            title="S&P 500 Cumulative Return Over Time",
-            labels={"month_year": "Date", "SP500_Cumulative_R": "Cumulative Return"},
-        )
-        fig_sp.update_yaxes(tickformat=".1%")
-        st.plotly_chart(fig_sp, use_container_width=True)
+    left, right = st.columns([3, 2])
 
-    if {"month_year", "Fear_and_Greed_Index"}.issubset(combined_summary.columns):
-        fig_fg = px.area(
-            combined_summary.drop_duplicates("month_year"),
-            x="month_year",
-            y="Fear_and_Greed_Index",
-            title="Crypto / Market Fear & Greed Index",
+    with left:
+        # Stacked Area Chart of all 4 Asset Components Over Time
+        assets_melted = monthly_df.melt(
+            id_vars=["month_year"],
+            value_vars=["ending_total_assets", "ending_cash_balance", "CPF", "saving"],
+            var_name="Category",
+            value_name="Amount_SGD",
         )
-        st.plotly_chart(fig_fg, use_container_width=True)
+        assets_melted["Category"] = assets_melted["Category"].replace({
+            "ending_total_assets": "Investment Assets",
+            "ending_cash_balance": "Broker Cash",
+            "CPF": "CPF (OA+SA+MA)",
+            "saving": "Bank Savings",
+        })
+        fig_assets = px.area(
+            assets_melted,
+            x="month_year",
+            y="Amount_SGD",
+            color="Category",
+            title="Total Assets Growth Over Time (SGD)",
+            labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
+        )
+        st.plotly_chart(fig_assets, use_container_width=True)
+
+    with right:
+        # Selected Month Asset Allocation Donut
+        alloc_df = pd.DataFrame({
+            "Category": ["Investment Assets", "Broker Cash", "CPF (OA+SA+MA)", "Bank Savings"],
+            "Amount": [
+                max(curr_row["ending_total_assets"], 0.0),
+                max(curr_row["ending_cash_balance"], 0.0),
+                max(curr_row["CPF"], 0.0),
+                max(curr_row["saving"], 0.0),
+            ],
+        })
+        fig_pie = px.pie(
+            alloc_df,
+            names="Category",
+            values="Amount",
+            hole=0.55,
+            title=f"Asset Allocation ({selected_month_str})",
+        )
+        st.plotly_chart(fig_pie, use_container_width=True)
+
+    # Monthly Salary vs. Actual Expense vs. Target Expense Budget
+    fig_cf = go.Figure()
+    fig_cf.add_trace(go.Bar(x=monthly_df["month_year"], y=monthly_df["salary"], name="Salary"))
+    fig_cf.add_trace(go.Bar(x=monthly_df["month_year"], y=monthly_df["Total_Expense"], name="Actual Expense"))
+    fig_cf.add_trace(go.Scatter(
+        x=monthly_df["month_year"],
+        y=monthly_df["Target_Expense"],
+        name="Target Expense Budget",
+        line=dict(color="orange", dash="dash"),
+    ))
+    fig_cf.update_layout(barmode="group", title="Monthly Salary vs. Actual & Target Expense (SGD)")
+    st.plotly_chart(fig_cf, use_container_width=True)
 
 with tab2:
+    # Overlay Portfolio Cumulative Return vs. S&P 500 Cumulative Return
+    fig_perf = go.Figure()
+    if "Cumulative_R" in monthly_df.columns:
+        fig_perf.add_trace(go.Scatter(
+            x=monthly_df["month_year"],
+            y=monthly_df["Cumulative_R"],
+            mode="lines+markers",
+            name="My Portfolio Return",
+        ))
+    if "SP500_Cumulative_R" in monthly_df.columns:
+        fig_perf.add_trace(go.Scatter(
+            x=monthly_df["month_year"],
+            y=monthly_df["SP500_Cumulative_R"],
+            mode="lines",
+            name="S&P 500 Return",
+        ))
+    fig_perf.update_layout(title="Portfolio Time-Weighted Return vs. S&P 500", yaxis_tickformat=".1%")
+    st.plotly_chart(fig_perf, use_container_width=True)
+
     c1, c2 = st.columns(2)
     with c1:
-        if {"Brokers", "pl"}.issubset(filtered_df.columns):
-            broker_pl = filtered_df.groupby("Brokers", as_index=False)["pl"].sum()
-            fig_broker = px.bar(
-                broker_pl, x="Brokers", y="pl", color="Brokers", title="P&L by Broker"
+        if {"month_year", "Brokers", "ending_total_assets"}.issubset(cpf_breakdown_df.columns):
+            fig_brk = px.line(
+                cpf_breakdown_df,
+                x="month_year",
+                y="ending_total_assets",
+                color="Brokers",
+                title="Assets by Broker Over Time (SGD)",
             )
-            st.plotly_chart(fig_broker, use_container_width=True)
+            st.plotly_chart(fig_brk, use_container_width=True)
 
     with c2:
-        if {"stock_type", "pl"}.issubset(filtered_df.columns):
-            sector_pl = filtered_df.groupby("stock_type", as_index=False)["pl"].sum().sort_values("pl", ascending=False)
-            fig_sector = px.bar(
-                sector_pl, x="stock_type", y="pl", color="stock_type", title="P&L by Sector / Category"
+        if {"month_year", "Fear_and_Greed_Index"}.issubset(monthly_df.columns):
+            fig_fg = px.area(
+                monthly_df,
+                x="month_year",
+                y="Fear_and_Greed_Index",
+                title="Market Fear & Greed Index",
             )
-            st.plotly_chart(fig_sector, use_container_width=True)
-
-    if {"stock", "pl"}.issubset(filtered_df.columns):
-        top_tickers = (
-            filtered_df.groupby("stock", as_index=False)["pl"]
-            .sum()
-            .sort_values("pl", ascending=False)
-        )
-        fig_tickers = px.bar(
-            pd.concat([top_tickers.head(10), top_tickers.tail(10)]).drop_duplicates(),
-            x="stock",
-            y="pl",
-            color=pd.concat([top_tickers.head(10), top_tickers.tail(10)]).drop_duplicates()["pl"] > 0,
-            title="Top 10 Winners vs. Top 10 Losers",
-        )
-        st.plotly_chart(fig_tickers, use_container_width=True)
+            st.plotly_chart(fig_fg, use_container_width=True)
 
 with tab3:
-    st.subheader("Investment Summary (Google Sheet)")
-    st.dataframe(investment_summary, use_container_width=True)
-    st.subheader("Combined Monthly Summary")
-    st.dataframe(combined_summary, use_container_width=True)
-    st.subheader("All Transactions (Combined DF)")
-    st.dataframe(filtered_df, use_container_width=True)
+    st.subheader("Monthly Total Assets & Summary")
+    st.dataframe(monthly_desc, use_container_width=True)
+    st.subheader("Broker-Level Investment Summary")
+    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
