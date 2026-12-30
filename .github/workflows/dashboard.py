@@ -1257,13 +1257,13 @@ with tab3:
                 }
                 acc_amounts = dict(zip(con_summary["Account_Type"], con_summary["Amount"]))
 
-                with st.container(border=True):
+                with st.container():
                     fig_con_pie = px.pie(
                         con_summary,
                         names="Account_Type",
                         values="Amount",
                         hole=0.55,
-                        title=f"CPF Contributions ({selected_cpf_year} • CON)",
+                        title=f"CPF Contributions ({selected_cpf_year})",
                         color="Account_Type",
                         color_discrete_map=acc_colors,
                     )
