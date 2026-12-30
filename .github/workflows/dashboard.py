@@ -1056,4 +1056,3 @@ with tab1:
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
-    st.dataframe(cpf_breakdown_df.sort_values("month_year", ascending=False), use_container_width=True)
