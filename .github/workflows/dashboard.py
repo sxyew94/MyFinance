@@ -954,55 +954,124 @@ with tab4:
                 st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
 
             with metric_col:
-                if prev_months_count > 0 and not cat_summary.empty:
+                if prev_months_count > 0 and not yoy_lookup:
+                    st.info("No category comparison data available.")
+                elif prev_months_count > 0:
                     st.markdown(
                         f"<div style='color:#A3A3A3; font-size:0.9rem; font-weight:600; margin: 8px 0 12px 4px;'>"
                         f"Monthly Avg Spend % Change vs. {selected_exp_year - 1}"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
-                    cols_per_row = 3
-                    for start_idx in range(0, len(cat_summary), cols_per_row):
-                        row_slice = cat_summary.iloc[start_idx : start_idx + cols_per_row]
-                        metric_cols = st.columns(cols_per_row)
-                        for col_idx, (_, c_row) in enumerate(row_slice.iterrows()):
-                            c_name = c_row["Category"]
-                            c_amt = c_row["Amount"] / curr_months_count
-                            pct_val, label_str, _, p_avg = yoy_lookup.get(c_name, (0.0, "0%", c_amt, 0.0))
-                            txt_col, bg_col = get_yoy_style(pct_val, label_str)
-                            arrow = "▲" if pct_val > 0 else ("▼" if pct_val < 0 else "•")
 
-                            with metric_cols[col_idx]:
-                                st.markdown(
-                                    f"""
-                                    <div title="{selected_exp_year}: S${c_amt:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
-                                        background-color: #121212;
-                                        border: 1px solid #2A2A2A;
-                                        border-radius: 8px;
-                                        padding: 8px 10px;
-                                        margin-bottom: 8px;
-                                    ">
-                                        <div style="color: #F5F5F5; font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    # Build sorted lists for Increases (Left) and Decreases (Right)
+                    pos_items = []
+                    neg_items = []
+                    for c_name, (pct_val, label_str, c_avg, p_avg) in yoy_lookup.items():
+                        if c_avg == 0 and p_avg == 0:
+                            continue
+                        item = (c_name, pct_val, label_str, c_avg, p_avg)
+                        if pct_val > 0 or label_str == "New":
+                            pos_items.append(item)
+                        elif pct_val < 0:
+                            neg_items.append(item)
+
+                    # Sort positive: highest % increase first (putting 'New' at top or sorted by pct_val)
+                    pos_items.sort(key=lambda x: (x[2] == "New", x[1]), reverse=True)
+                    # Sort negative: largest % decrease first (e.g., -93% before -31%)
+                    neg_items.sort(key=lambda x: x[1], reverse=False)
+
+                    pos_col, neg_col = st.columns(2)
+
+                    with pos_col:
+                        st.markdown(
+                            "<div style='color:#FB7185; font-size:0.8rem; font-weight:700; margin-bottom:8px;'>"
+                            "▲ Higher Spend (Most → Least)"
+                            "</div>",
+                            unsafe_allow_html=True,
+                        )
+                        for c_name, pct_val, label_str, c_avg, p_avg in pos_items:
+                            txt_col, bg_col = get_yoy_style(pct_val, label_str)
+                            st.markdown(
+                                f"""
+                                <div title="{selected_exp_year}: S${c_avg:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
+                                    background-color: #121212;
+                                    border: 1px solid #2A2A2A;
+                                    border-radius: 8px;
+                                    padding: 8px 10px;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                ">
+                                    <div style="overflow: hidden; padding-right: 6px;">
+                                        <div style="color: #F5F5F5; font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                             {c_name}
                                         </div>
-                                        <div style="color: #A3A3A3; font-size: 0.72rem; margin: 2px 0 5px 0;">
-                                            S${c_amt:,.0f}/mo
-                                        </div>
-                                        <div style="
-                                            display: inline-block;
-                                            background-color: {bg_col};
-                                            color: {txt_col};
-                                            border-radius: 5px;
-                                            padding: 2px 7px;
-                                            font-size: 0.78rem;
-                                            font-weight: 700;
-                                        ">
-                                            {arrow} {label_str}
+                                        <div style="color: #A3A3A3; font-size: 0.72rem;">
+                                            S${c_avg:,.0f}/mo
                                         </div>
                                     </div>
-                                    """,
-                                    unsafe_allow_html=True,
-                                )
+                                    <div style="
+                                        background-color: {bg_col};
+                                        color: {txt_col};
+                                        border-radius: 5px;
+                                        padding: 3px 8px;
+                                        font-size: 0.78rem;
+                                        font-weight: 700;
+                                        white-space: nowrap;
+                                    ">
+                                        ▲ {label_str}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+
+                    with neg_col:
+                        st.markdown(
+                            "<div style='color:#4ADE80; font-size:0.8rem; font-weight:700; margin-bottom:8px;'>"
+                            "▼ Lower Spend (Most → Least)"
+                            "</div>",
+                            unsafe_allow_html=True,
+                        )
+                        for c_name, pct_val, label_str, c_avg, p_avg in neg_items:
+                            txt_col, bg_col = get_yoy_style(pct_val, label_str)
+                            st.markdown(
+                                f"""
+                                <div title="{selected_exp_year}: S${c_avg:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
+                                    background-color: #121212;
+                                    border: 1px solid #2A2A2A;
+                                    border-radius: 8px;
+                                    padding: 8px 10px;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                ">
+                                    <div style="overflow: hidden; padding-right: 6px;">
+                                        <div style="color: #F5F5F5; font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            {c_name}
+                                        </div>
+                                        <div style="color: #A3A3A3; font-size: 0.72rem;">
+                                            S${c_avg:,.0f}/mo
+                                        </div>
+                                    </div>
+                                    <div style="
+                                        background-color: {bg_col};
+                                        color: {txt_col};
+                                        border-radius: 5px;
+                                        padding: 3px 8px;
+                                        font-size: 0.78rem;
+                                        font-weight: 700;
+                                        white-space: nowrap;
+                                    ">
+                                        ▼ {label_str}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
