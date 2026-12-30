@@ -145,7 +145,7 @@ def load_data():
     salary_df = pd.read_csv("data/processed/gsheet_salary.csv")
     er_df = pd.read_csv("data/processed/gsheet_expenseratio.csv")
     inv_summary_df = pd.read_csv("data/processed/investment_summary.csv")
-    cpf_cum_df = pd.read_csv("data/processed/grouped_monthly.csv")
+    cpf_cum_df = pd.read_csv("data/processed/cpf_grouped_monthly.csv")
 
     current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
 
