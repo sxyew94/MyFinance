@@ -334,18 +334,20 @@ def load_data():
 @st.cache_data(ttl=86400)
 def load_benchmarks():
     result = {}
-    stooq_map = {"^GSPC": "%5Espx", "^IXIC": "%5Endq"}
+    fred_map = {"^GSPC": "SP500", "^IXIC": "NASDAQCOM"}
 
-    for label, sym in stooq_map.items():
-        url = f"https://stooq.com{sym}&i=m"
+    for label, series_id in fred_map.items():
+        url = f"https://stlouisfed.org{series_id}"
         try:
-            s_df = pd.read_csv(url, storage_options={"User-Agent": "Mozilla/5.0"})
-            if {"Date", "Close"}.issubset(s_df.columns):
-                s_df["Date"] = pd.to_datetime(s_df["Date"]).dt.to_period("M").dt.to_timestamp()
-                s = s_df.set_index("Date")["Close"].dropna().groupby(level=0).last()
-                result[label] = s
-            else:
-                result[label] = pd.Series(dtype=float)
+            f_df = pd.read_csv(url)
+            date_col = f_df.columns[0]  # 'DATE' or 'observation_date'
+            f_df[date_col] = pd.to_datetime(f_df[date_col], errors="coerce")
+            f_df[series_id] = pd.to_numeric(f_df[series_id], errors="coerce")
+            f_df = f_df.dropna(subset=[date_col, series_id])
+            f_df["Month"] = f_df[date_col].dt.to_period("M").dt.to_timestamp()
+            # Take end-of-month closing value for each month
+            s = f_df.sort_values(date_col).groupby("Month")[series_id].last()
+            result[label] = s
         except Exception:
             result[label] = pd.Series(dtype=float)
 
