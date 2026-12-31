@@ -897,6 +897,7 @@ elif active_page == "💸  Expense":
         st.plotly_chart(fig_er, use_container_width=True, config={"displayModeBar": False})
 
 
+
             # 3. Needs vs. Wants × Fix vs. Variable Donut + Breakdown Notes Directly Below
             curr_yr_view["Budget_Clean"] = curr_yr_view["Budget"].astype(str).str.strip().str.title()
             curr_yr_view["Type_Clean"] = curr_yr_view["Type"].astype(str).str.strip().str.title()
