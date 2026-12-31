@@ -2,6 +2,8 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import yfinance as yf
+
 
 st.set_page_config(page_title="XY Finance", layout="wide")
 
