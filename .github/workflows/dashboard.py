@@ -1255,6 +1255,7 @@ elif active_page == "📈  Investment":
             <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
                 Investment
         </div>
+        </div>
         """,
         unsafe_allow_html=True,
     )
