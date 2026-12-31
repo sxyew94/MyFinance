@@ -588,22 +588,10 @@ if active_page == "📊  Overview":
             )
             st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
-
-
-
 elif active_page == "💸  Expense":
-    st.markdown(
-        """
-        <div style="padding-top: 4px; padding-bottom: 12px;">
-            <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
-                Expense
-        """,
-        unsafe_allow_html=True,
-    )    
     if expense_df.empty:
         st.warning("No expense data found in data/processed/gsheet_expense.csv.")
     else:
-        # Initialize cross-filter state keys
         if "exp_sel_month" not in st.session_state:
             st.session_state["exp_sel_month"] = None
         if "exp_sel_cat" not in st.session_state:
@@ -615,6 +603,34 @@ elif active_page == "💸  Expense":
         this_year = pd.Timestamp.today().year
         default_yr_idx = exp_years.index(this_year) if this_year in exp_years else 0
 
+        exp_head_col, exp_reset_col, exp_yr_col = st.columns([2.4, 0.8, 0.8])
+        with exp_head_col:
+            st.markdown(
+                """
+                <div style="padding-top: 4px; padding-bottom: 12px;">
+                    <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
+                        Expense
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            active_tags = []
+            if st.session_state["exp_sel_month"]:
+                active_tags.append(f"Month: **{st.session_state['exp_sel_month']}**")
+            if st.session_state["exp_sel_cat"]:
+                active_tags.append(f"Category: **{st.session_state['exp_sel_cat']}**")
+            if active_tags:
+                st.caption("Filtered by " + " • ".join(active_tags) + " (double-click chart or click Reset)")
+
+        with exp_reset_col:
+            if st.session_state["exp_sel_month"] or st.session_state["exp_sel_cat"]:
+                st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+                if st.button("Reset Filters", use_container_width=True):
+                    st.session_state["exp_sel_month"] = None
+                    st.session_state["exp_sel_cat"] = None
+                    st.rerun()
+
         with exp_yr_col:
             selected_exp_year = st.selectbox(
                 "Expense Year",
@@ -623,6 +639,7 @@ elif active_page == "💸  Expense":
                 key="exp_year_select",
                 on_change=lambda: st.session_state.update({"exp_sel_month": None, "exp_sel_cat": None}),
             )
+
 
         sel_mo = st.session_state["exp_sel_month"]
         sel_cat = st.session_state["exp_sel_cat"]
