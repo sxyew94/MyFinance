@@ -1711,7 +1711,7 @@ elif active_page == "📈  Investment":
         tm_head_col, tm_filter_col = st.columns([3, 1])
         with tm_head_col:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
+                "<div style='color:#F5F5F5; font-size:0.75rem; font-weight:700; margin-top: 18px;'>"
                 "Total P&L by Stock & Security Type"
                 "</div>",
                 unsafe_allow_html=True,
