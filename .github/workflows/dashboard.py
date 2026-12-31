@@ -1202,7 +1202,7 @@ elif active_page == "💸  Expense":
                     neg_items.sort(key=lambda x: x[1], reverse=False)
                     all_sorted_items = pos_items + neg_items
 
-                    cols_per_row = 4
+                    cols_per_row = 3
                     for start_idx in range(0, len(all_sorted_items), cols_per_row):
                         row_slice = all_sorted_items[start_idx : start_idx + cols_per_row]
                         metric_cols = st.columns(cols_per_row)
@@ -1215,28 +1215,28 @@ elif active_page == "💸  Expense":
                                     <div title="{selected_exp_year}: S${c_avg:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
                                         background-color: #181818;
                                         border: 1px solid #2A2A2A;
-                                        border-radius: 8px;
-                                        padding: 8px 10px;
-                                        margin-bottom: 8px;
+                                        border-radius: 10px;
+                                        padding: 10px 14px;
+                                        margin-bottom: 10px;
                                         display: flex;
                                         justify-content: space-between;
                                         align-items: center;
-                                        gap: 6px;
+                                        gap: 8px;
                                     ">
                                         <div style="overflow: hidden;">
-                                            <div style="color: #F5F5F5; font-size: 0.78rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            <div style="color: #F5F5F5; font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                                 {c_name}
                                             </div>
-                                            <div style="color: #A3A3A3; font-size: 0.7rem;">
+                                            <div style="color: #A3A3A3; font-size: 0.82rem; margin-top: 2px;">
                                                 S${c_avg:,.0f}/mo
                                             </div>
                                         </div>
                                         <div style="
                                             background-color: {bg_col};
                                             color: {txt_col};
-                                            border-radius: 5px;
-                                            padding: 2px 6px;
-                                            font-size: 0.74rem;
+                                            border-radius: 6px;
+                                            padding: 4px 9px;
+                                            font-size: 0.86rem;
                                             font-weight: 700;
                                             white-space: nowrap;
                                         ">
@@ -1246,6 +1246,7 @@ elif active_page == "💸  Expense":
                                     """,
                                     unsafe_allow_html=True,
                                 )
+
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
