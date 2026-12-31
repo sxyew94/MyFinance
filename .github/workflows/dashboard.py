@@ -590,17 +590,7 @@ with ov_right:
 st.divider()
 
 
-# ==========================================
-# Dashboard Tabs
-# ==========================================
-tab1, tab2, tab3, tab4 = st.tabs([
-    "Expense",
-    "Investment",
-    "CPF",
-    "Key Metrics",
-])
-
-with tab1:
+elif active_page == "💸  Expense":
     if expense_df.empty:
         st.warning("No expense data found in data/processed/gsheet_expense.csv.")
     else:
