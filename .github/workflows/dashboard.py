@@ -244,6 +244,15 @@ def load_data():
         .sort_values("month_year", ascending=True)
         .reset_index(drop=True)
     )
+    if "month_year" in inv_summary_df.columns:
+        inv_summary_df["month_year"] = pd.to_datetime(inv_summary_df["month_year"])
+
+    for col in ["ending_total_assets", "ending_cash_balance", "Deposit(SGD)", "Withdraw(SGD)"]:
+        if col in inv_summary_df.columns:
+            inv_summary_df[col] = pd.to_numeric(inv_summary_df[col], errors="coerce").fillna(0.0)
+        else:
+            inv_summary_df[col] = 0.0
+
 
     
     # Exclude current in-progress month from Overview Asset KPIs
@@ -1253,7 +1262,6 @@ elif active_page == "💸  Expense":
 elif active_page == "📈  Investment":
 
     if not inv_summary_df.empty:
-        # Filter to completed months (< current month) to match Overview KPIs
         current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
         inv_completed = inv_summary_df[inv_summary_df["month_year"] < current_month_start].copy()
         if inv_completed.empty:
@@ -1275,13 +1283,16 @@ elif active_page == "📈  Investment":
             base_inv_date = same_yr_inv["month_year"].min()
         base_inv_label = base_inv_date.strftime("%b %Y")
 
+        # Current month broker balances & cash
         curr_broker_df = (
             inv_completed[inv_completed["month_year"] == latest_inv_date]
-            .groupby("Brokers", as_index=False)["ending_total_assets"]
+            .groupby("Brokers", as_index=False)[["ending_total_assets", "ending_cash_balance"]]
             .sum()
             .sort_values("ending_total_assets", ascending=False)
             .reset_index(drop=True)
         )
+
+        # Baseline ending assets per broker
         base_broker_map = (
             inv_completed[inv_completed["month_year"] == base_inv_date]
             .groupby("Brokers")["ending_total_assets"]
@@ -1289,36 +1300,58 @@ elif active_page == "📈  Investment":
             .to_dict()
         )
 
-        total_inv_curr = curr_broker_df["ending_total_assets"].sum()
-        total_inv_base = sum(base_broker_map.values())
-        inv_ytd_diff = total_inv_curr - total_inv_base
-        inv_ytd_pct = (inv_ytd_diff / total_inv_base * 100) if total_inv_base != 0 else 0.0
+        # YTD net capital flows (Deposits - Withdrawals) strictly AFTER base_inv_date up to latest_inv_date
+        ytd_flows_df = inv_completed[
+            (inv_completed["month_year"] > base_inv_date)
+            & (inv_completed["month_year"] <= latest_inv_date)
+        ].copy()
+        ytd_flows_df["Net_Flow"] = ytd_flows_df["Deposit(SGD)"] - ytd_flows_df["Withdraw(SGD)"]
+        ytd_flow_map = ytd_flows_df.groupby("Brokers")["Net_Flow"].sum().to_dict()
 
-        if inv_ytd_diff >= 0:
+        # Overall totals, total net cash, & true YTD P&L
+        total_inv_curr = curr_broker_df["ending_total_assets"].sum()
+        total_cash_curr = curr_broker_df["ending_cash_balance"].sum()
+        total_inv_base = sum(base_broker_map.values())
+        total_net_flow = sum(ytd_flow_map.values())
+
+        overall_pl = (total_inv_curr - total_inv_base) - total_net_flow
+        invested_basis = total_inv_base + total_net_flow
+        overall_pl_pct = (overall_pl / invested_basis * 100) if invested_basis > 0 else 0.0
+
+        if overall_pl >= 0:
             inv_badge_col = "#4ADE80"
             inv_badge_bg = "rgba(29, 185, 84, 0.14)"
             inv_arrow = "▲"
-            inv_badge_txt = f"+S${inv_ytd_diff:,.0f} (+{inv_ytd_pct:.1f}% YTD vs {base_inv_label})"
+            inv_badge_txt = f"+S${overall_pl:,.0f} ({overall_pl_pct:+.1f}% YTD P&L vs {base_inv_label})"
         else:
             inv_badge_col = "#FB7185"
             inv_badge_bg = "rgba(244, 63, 94, 0.14)"
             inv_arrow = "▼"
-            inv_badge_txt = f"-S${abs(inv_ytd_diff):,.0f} ({inv_ytd_pct:.1f}% YTD vs {base_inv_label})"
+            inv_badge_txt = f"-S${abs(overall_pl):,.0f} ({overall_pl_pct:+.1f}% YTD P&L vs {base_inv_label})"
 
-        # Dynamic columns: [1.35 for borderless Overall Hero] + [1.0 per broker]
+        tot_cash_str = (
+            f"S${total_cash_curr:,.0f}"
+            if total_cash_curr >= 0
+            else f"-S${abs(total_cash_curr):,.0f}"
+        )
+        tot_cash_col = "#A3A3A3" if total_cash_curr >= 0 else "#FB7185"
+
         num_brokers = len(curr_broker_df)
-        kpi_cols = st.columns([1.35] + [1.0] * max(num_brokers, 1))
+        kpi_cols = st.columns([1.45] + [1.0] * max(num_brokers, 1))
 
-        # Left: Borderless Overall Investment Hero Metric
+        # Left: Borderless Overall Investment Hero Metric (with Total Cash line & True YTD P&L)
         with kpi_cols[0]:
             st.markdown(
                 f"""
                 <div style="padding: 8px 4px;">
-                    <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 6px;">
+                    <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 4px;">
                         Overall Investment ({latest_inv_label})
                     </div>
-                    <div style="color: #F5F5F5; font-size: 3.1rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+                    <div style="color: #F5F5F5; font-size: 3.0rem; font-weight: 800; line-height: 1.1; margin-bottom: 6px;">
                         S${total_inv_curr:,.0f}
+                    </div>
+                    <div style="color: {tot_cash_col}; font-size: 0.85rem; font-weight: 600; margin-bottom: 10px;">
+                        Net Broker Cash: {tot_cash_str}
                     </div>
                     <div style="
                         display: inline-block;
@@ -1326,7 +1359,7 @@ elif active_page == "📈  Investment":
                         color: {inv_badge_col};
                         border-radius: 6px;
                         padding: 4px 10px;
-                        font-size: 0.85rem;
+                        font-size: 0.83rem;
                         font-weight: 600;
                     ">
                         {inv_arrow} {inv_badge_txt}
@@ -1336,23 +1369,60 @@ elif active_page == "📈  Investment":
                 unsafe_allow_html=True,
             )
 
-        # Right: Individual Broker Cards
+        # Right: Individual Broker Cards (Assets, Cash Balance, & True YTD P&L)
         for idx, b_row in curr_broker_df.iterrows():
-            b_name = str(b_row["Brokers"]).strip()
+            b_raw_name = b_row["Brokers"]
+            b_name = str(b_raw_name).strip()
             b_val = b_row["ending_total_assets"]
+            b_cash = b_row["ending_cash_balance"]
             b_share = (b_val / total_inv_curr * 100) if total_inv_curr > 0 else 0.0
-            b_base = base_broker_map.get(b_row["Brokers"], 0.0)
-            b_diff = b_val - b_base
-            b_delta_str = (
-                f"+S${b_diff:,.0f} ({b_share:.1f}% share)"
-                if b_diff >= 0
-                else f"-S${abs(b_diff):,.0f} ({b_share:.1f}% share)"
-            )
+
+            b_base = base_broker_map.get(b_raw_name, 0.0)
+            b_flow = ytd_flow_map.get(b_raw_name, 0.0)
+            b_pl = (b_val - b_base) - b_flow
+
+            pl_col = "#4ADE80" if b_pl >= 0 else "#FB7185"
+            pl_bg = "rgba(29, 185, 84, 0.14)" if b_pl >= 0 else "rgba(244, 63, 94, 0.14)"
+            pl_arrow = "▲" if b_pl >= 0 else "▼"
+            pl_str = f"+S${b_pl:,.0f}" if b_pl >= 0 else f"-S${abs(b_pl):,.0f}"
+
+            cash_str = f"S${b_cash:,.0f}" if b_cash >= 0 else f"-S${abs(b_cash):,.0f}"
+            cash_col = "#A3A3A3" if b_cash >= 0 else "#FB7185"
+
             with kpi_cols[idx + 1]:
-                st.metric(
-                    label=f"{b_name} ({latest_inv_label})",
-                    value=f"S${b_val:,.0f}",
-                    delta=b_delta_str,
+                st.markdown(
+                    f"""
+                    <div style="
+                        background-color: #181818;
+                        border: 1px solid #2A2A2A;
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                        height: 100%;
+                    ">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <span style="color: #A3A3A3; font-size: 0.92rem; font-weight: 600;">{b_name}</span>
+                            <span style="color: #737373; font-size: 0.78rem; font-weight: 600;">{b_share:.1f}%</span>
+                        </div>
+                        <div style="color: #F5F5F5; font-size: 1.75rem; font-weight: 800; line-height: 1.15; margin-bottom: 6px;">
+                            S${b_val:,.0f}
+                        </div>
+                        <div style="color: {cash_col}; font-size: 0.82rem; font-weight: 600; margin-bottom: 8px;">
+                            Cash: {cash_str}
+                        </div>
+                        <div style="
+                            display: inline-block;
+                            background-color: {pl_bg};
+                            color: {pl_col};
+                            border-radius: 5px;
+                            padding: 3px 8px;
+                            font-size: 0.78rem;
+                            font-weight: 700;
+                        ">
+                            {pl_arrow} {pl_str} YTD P&L
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
 
         st.write("")
