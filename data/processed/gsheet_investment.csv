@@ -162,3 +162,7 @@ month_year,Brokers,Deposit(SGD),Withdraw(SGD),ending_total_assets,ending_cash_ba
 2026-08-01,Endowus,0,40811,39551,0
 2026-11-24,Endowus,50000,0,50000,0
 2026-12-24,Endowus,13000,0,63500,0
+2026-12-31,Moomoo,0,0,82385,-123401
+2026-12-31,Tiger,0,0,156285,-169136.61
+2026-12-31,Webull,0,0,6246.83,213.86
+2026-12-31,Crypto,0,0,63478.65,21764.74
