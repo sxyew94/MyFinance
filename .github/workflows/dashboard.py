@@ -779,24 +779,6 @@ elif active_page == "💸  Expense":
                 unsafe_allow_html=True,
             )
 
-            spend_label = sel_mo if sel_mo else f"{selected_exp_year} • {curr_yr_view['month_year'].nunique()} Months"
-            st.markdown(
-                f"""
-                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;">
-                    <div style="color: #A3A3A3; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;">
-                        Total Spend ({spend_label}{kpi_scope})
-                    </div>
-                    <div style="color: #F5F5F5; font-size: 2.15rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;">
-                        S${curr_yr_view['Amount'].sum():,.0f}
-                    </div>
-                    <div style="color: #A3A3A3; font-size: 0.8rem;">
-                        Prior Year ({selected_exp_year - 1}) Avg: S${prev_avg_monthly:,.0f} / mo
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
             if not yr_monthly_df.empty:
                 latest_cum = yr_monthly_df["Cum_Overspend"].iloc[-1]
                 latest_mo_label = yr_monthly_df["Month_Label"].iloc[-1]
