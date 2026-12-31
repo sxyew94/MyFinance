@@ -142,6 +142,38 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+def style_fig(fig, height=340):
+    fig.update_layout(
+        paper_bgcolor="#181818",
+        plot_bgcolor="#181818",
+        height=height,
+        margin=dict(t=60, b=25, l=15, r=15),
+        font=dict(color="#F5F5F5"),
+        title_font=dict(color="#F5F5F5", size=16),
+        legend=dict(
+            font=dict(color="#A3A3A3"),
+            bgcolor="rgba(0,0,0,0)",
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+        ),
+        xaxis=dict(
+            gridcolor="#2A2A2A",
+            zerolinecolor="#2A2A2A",
+            tickfont=dict(color="#A3A3A3"),
+            title_font=dict(color="#A3A3A3"),
+        ),
+        yaxis=dict(
+            gridcolor="#2A2A2A",
+            zerolinecolor="#2A2A2A",
+            tickfont=dict(color="#A3A3A3"),
+            title_font=dict(color="#A3A3A3"),
+            tickformat=",.0f",
+        ),
+    )
+    return fig
 
 # ==========================================
 # Load Data & Exclude Current Month Globally
