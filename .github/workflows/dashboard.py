@@ -496,7 +496,7 @@ if active_page == "📊  Overview":
                 text=ye_df["Year_End_Total"].apply(lambda v: f"S${v:,.0f}"),
                 textposition="top left",
                 cliponaxis=False,
-                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                textfont=dict(color="#F5F5F5", size=15, family="sans-serif"),
                 marker=dict(color="#F5F5F5", size=6),
                 showlegend=False,
                 hovertemplate="Year-End Total: S$%{y:,.0f}<extra></extra>",
