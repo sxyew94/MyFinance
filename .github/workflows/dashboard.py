@@ -877,7 +877,7 @@ elif active_page == "💸  Expense":
                                 mode="lines+markers",
                                 name="Target Expense Ratio",
                                 line=dict(color="#F59E0B", width=2, dash="dash"),
-                                marker=dict(color="#F59E0B", size=6),
+                                marker=dict(color="#F59E0B", size=12),
                                 hovertemplate="Year %{x} Target Ratio: %{y:.1%}<extra></extra>",
                             )
                         )
