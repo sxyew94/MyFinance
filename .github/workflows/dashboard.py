@@ -1087,7 +1087,7 @@ elif active_page == "💸  Expense":
                     showlegend=(prev_months_count > 0),
                     legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
                     margin=dict(t=65, b=65, l=15, r=15),
-                    xaxis=dict(tickangle=-35, automargin=True, tickfont=dict(size=10)),
+                    xaxis=dict(tickangle=-35, automargin=True, tickfont=dict(size=12)),
                     yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_y * 1.24]),
                 )
 
