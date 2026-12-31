@@ -1412,7 +1412,7 @@ elif active_page == "📈  Investment":
                             border-radius: 5px;
                             padding: 3px 8px;
                             font-size: 0.78rem;
-                            font-weight: 700;
+                            font-weight: 500;
                         ">
                             {pl_arrow} {pl_str} YTD P&L
                         </div>
