@@ -46,7 +46,6 @@ for ws in spreadsheet.worksheets():
 # Keep investment_summary alias so existing downstream code continues working
 investment_summary = sheets_dict.get("investment", pd.DataFrame())
 
-
 def natural_key(path: str):
     return [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", os.path.basename(path))]
 
@@ -260,7 +259,12 @@ print(grouped_monthly)
 # Export grouped_monthly to CSV
 grouped_monthly.to_csv("data/processed/cpf_grouped_monthly.csv", index=False)
 
-# Search recursively in the GitHub repo for any CSV starting with "PL"
+
+# ==========================================
+# 3. Load Investment Files and transform
+# ==========================================
+
+# Search recursively in the GitHub repo for any CSV starting with "PL" - IB
 csv_files = sorted(glob.glob("**/PL*.csv", recursive=True))
 
 print(f"Found {len(csv_files)} PL CSV file(s): {csv_files}")
@@ -320,6 +324,558 @@ balance_df = combined_tables['Table_1']
 trading_df = combined_tables['Table_2']
 div_df = combined_tables['Table_3']
 
+# Search recursively in the GitHub repo for files starting with "STOCK_P&L" - tiger
+matching_files = sorted(glob.glob("**/STOCK_P&L*", recursive=True))
+
+if not matching_files:
+    print("No files found matching the pattern 'STOCK_P&L'")
+    tiger_df = pd.DataFrame()
+else:
+    # Pick the latest file alphabetically (e.g., by date/version in filename)
+    latest_file_path_stock = matching_files[-1]
+    latest_file_name_stock = os.path.basename(latest_file_path_stock)
+
+    print(f"Latest file path: {latest_file_path_stock}")
+    print(f"Latest file name: {latest_file_name_stock}")
+
+    tiger_df = pd.read_excel(latest_file_path_stock)
+
+# 3. Moomoo CSV files whose filename CONTAINS "History-Margin"
+matching_files_moomoo = sorted(glob.glob("**/*History-Margin*", recursive=True))
+moomoo_df = pd.concat(
+    [pd.read_csv(f) for f in matching_files_moomoo], ignore_index=True
+)
+
+# drop those which transactions were cancelled.
+moomoo_df = moomoo_df[moomoo_df['Status'] != 'Cancelled']
+# keep relevant columns
+relevant_columns = ['Side', 'Symbol', 'Name', 'Order Price', 'Order Qty', 'Order Amount', 'Markets', 'Fill Time', 'Total']
+moomoo_df = moomoo_df[relevant_columns]
+moomoo_df.columns = moomoo_df.columns.str.lower()
+
+# extract the stock ticker from symbol
+moomoo_df["stock"] = np.where(
+  moomoo_df["symbol"].astype(str).str.match(r"^\d+$"),   # pure digits (HK stocks)
+  moomoo_df["symbol"],                                   # keep full symbol
+  moomoo_df["symbol"].astype(str).str.extract(r"^([A-Za-z]+)").iloc[:, 0]  # extract letters
+)
+
+# extract the option expiration date from Symbol
+moomoo_df["expiration_date"] = moomoo_df["symbol"].str.extract(r"(\d{6})")
+moomoo_df["expiration_date"] = pd.to_datetime(moomoo_df["expiration_date"], format="%y%m%d")
+moomoo_df["expiration_date"] = moomoo_df["expiration_date"].dt.strftime("%d %b %y")
+
+# identify if trade is OPT or STK and if is OPT then is it a call or put
+moomoo_df["security_type"] = moomoo_df["name"].astype(str).str.contains(r"\d").map(
+    {True: "OPT", False: "STK"}
+)
+moomoo_df["option type"] = moomoo_df["symbol"].str.extract(r"\d{6}([CP])")
+
+moomoo_df["option type"] = moomoo_df.apply(
+    lambda row: "CALL" if row["option type"] == "C" and row["security_type"] == "OPT"
+    else "PUT" if row["option type"] == "P" and row["security_type"] == "OPT"
+    else None,
+    axis=1
+)
+
+# extract the strike price from optuons
+moomoo_df["strike_raw"] = moomoo_df["symbol"].str.extract(r"[A-Za-z](\d+)$")
+moomoo_df["strike_raw"] = pd.to_numeric(moomoo_df["strike_raw"], errors="coerce")
+moomoo_df["strike price"] = moomoo_df["strike_raw"] / 1000
+
+# extract and convert the order time to proper date
+moomoo_df["fill time"] = moomoo_df["fill time"].str.replace(r"\s[A-Z]{2,4}$", "", regex=True)
+moomoo_df["fill time"] = pd.to_datetime(
+    moomoo_df["fill time"],
+    format="%b %d, %Y %H:%M:%S",
+    errors="coerce"
+)
+
+moomoo_df["fill time"] = moomoo_df["fill time"].dt.strftime("%d %b %y")
+# 1. Filter and make an explicit copy to avoid SettingWithCopyWarning
+moomoo_stock_df = moomoo_df[moomoo_df["security_type"] == "STK"].copy()
+
+# Clean 'order amount' string to numeric
+moomoo_stock_df["order amount"] = (
+    moomoo_stock_df["order amount"]
+    .astype(str)
+    .str.replace(r"[$,]", "", regex=True)
+    .str.strip()
+)
+moomoo_stock_df["order amount"] = pd.to_numeric(moomoo_stock_df["order amount"], errors="coerce")
+
+# Map transaction side to signed values
+sign = moomoo_stock_df["side"].map({"Buy": 1, "Sell": -1}).fillna(0)
+
+moomoo_stock_df["order qty"] = moomoo_stock_df["order qty"] * sign
+moomoo_stock_df["order amount"] = moomoo_stock_df["order amount"] * sign
+
+# 2. Group by stock
+moomoo_stock_df = moomoo_stock_df.groupby("stock", as_index=False).agg({
+    "order qty": "sum",
+    "order amount": "sum",
+    "total": "sum",
+    "security_type": "first",
+    "markets": "first"
+})
+
+# 3. Filter out zero/negative quantity FIRST to prevent division by zero
+moomoo_stock_df = moomoo_stock_df[moomoo_stock_df["order qty"] >= 0].copy()
+
+# 4. Compute average price safely
+moomoo_stock_df["average_price"] = (
+    moomoo_stock_df["order amount"] / moomoo_stock_df["order qty"]
+)
+
+# 1. Get unique tickers only where order qty is not 0
+active_tickers = (
+    moomoo_stock_df[moomoo_stock_df["order qty"] != 0]["stock"]
+    .unique()
+    .tolist()
+)
+
+# 2. Fetch the latest live price from Yahoo Finance
+price_data = yf.download(active_tickers, period="1d", interval="1m")["Close"]
+live_prices = price_data.iloc[-1] if not price_data.empty else {}
+
+# 3. Create the new column using np.where to check the condition
+# If order qty != 0, map the ticker to its live price; otherwise, leave it as NaN (or 0)
+moomoo_stock_df["live_price"] = np.where(
+    moomoo_stock_df["order qty"] != 0,
+    moomoo_stock_df["stock"].map(live_prices),
+    np.nan,  # You can replace np.nan with 0 if preferred
+)
+
+moomoo_stock_df["realized p&l"] = np.where(
+    moomoo_stock_df["order qty"] == 0,
+    (moomoo_stock_df["order amount"] * -1) - moomoo_stock_df["total"],  # <-- Added comma here
+    np.nan,
+)
+
+# Calculate Unrealised P&L where order qty > 0
+moomoo_stock_df["unrealized p&l"] = np.where(
+    moomoo_stock_df["order qty"] > 0,
+    (moomoo_stock_df["live_price"] - moomoo_stock_df["average_price"])
+    * moomoo_stock_df["order qty"],
+    np.nan,  # Fills closed positions (qty <= 0) with NaN
+)
+moomoo_option_df = moomoo_df[moomoo_df["security_type"] == "OPT"].copy()
+
+# Remove commas and convert 'order amount' to numeric
+moomoo_option_df['order amount'] = moomoo_option_df['order amount'].astype(str).str.replace(',', '', regex=False)
+moomoo_option_df['order amount'] = pd.to_numeric(moomoo_option_df['order amount'], errors='coerce')
+
+# Remove commas and convert 'total' to numeric
+moomoo_option_df['total'] = moomoo_option_df['total'].astype(str).str.replace(',', '', regex=False)
+moomoo_option_df['total'] = pd.to_numeric(moomoo_option_df['total'], errors='coerce')
+
+moomoo_option_df["order amount"] = pd.to_numeric(moomoo_option_df["order amount"], errors="coerce")
+
+is_opt = moomoo_option_df["security_type"].astype(str).str.strip() == "OPT"
+is_zero = moomoo_option_df["order amount"].fillna(0) == 0
+
+# Drop only rows where order amount is 0 AND security_type is OPT
+moomoo_option_df = moomoo_option_df[~(is_zero & is_opt)].reset_index(drop=True)
+
+# Multiply order amount by -1 if side is Buy and security_type is OPT
+mask = (
+    (moomoo_option_df["side"].astype(str).str.strip() == "Buy")
+    & (moomoo_option_df["security_type"].astype(str).str.strip() == "OPT")
+)
+moomoo_option_df.loc[mask, "order amount"] = moomoo_option_df.loc[mask, "order amount"] * -1
+
+moomoo_option_df['pl'] = moomoo_option_df['order amount'] - moomoo_option_df['total']
+# Rename 'markets' to 'market' for consistency with tiger_option_df
+moomoo_option_df = moomoo_option_df.drop(columns=[
+    'side', 'symbol', 'name', 'order price', 'strike_raw', 'order amount', 'total'])
+
+tiger_df.columns = tiger_df.columns.str.lower()
+# extract stock
+tiger_df["stock"] = tiger_df["symbol"].str.extract(r"^([^\d]*)")
+
+# extract expiration date
+tiger_df["expiration_date"] = tiger_df["symbol"].str.extract(r"(\d{8})")
+tiger_df["expiration_date"] = pd.to_datetime(tiger_df["expiration_date"], format="%Y%m%d")
+tiger_df["expiration_date"] = tiger_df["expiration_date"].dt.strftime("%d %b %y")
+
+today = pd.Timestamp.today()
+
+tiger_df["fill time"] = today - pd.to_timedelta(tiger_df["position days"], unit="D")
+tiger_df["fill time"] = tiger_df["fill time"].dt.strftime("%d %b %y")
+tiger_df["option type"] = tiger_df["symbol"].str.extract(r"\b(PUT|CALL)\b")
+
+tiger_df["option type"] = tiger_df.apply(
+    lambda row: "CALL" if row["option type"] == "CALL" and row["security type"] == "OPT"
+    else "PUT" if row["option type"] == "PUT" and row["security type"] == "OPT"
+    else None,
+    axis=1
+)
+
+tiger_df["strike price"] = tiger_df["symbol"].str.split().str[-1]
+tiger_df["strike price"] = pd.to_numeric(tiger_df["strike price"], errors="coerce")
+
+tiger_df.rename(columns={'market': 'markets'}, inplace=True)
+tiger_option_df = tiger_df[tiger_df["security type"] == "OPT"]
+
+tiger_option_df['pl'] = np.where(tiger_option_df['unrealized p&l'] == 0, tiger_option_df['realized p&l'], tiger_option_df['unrealized p&l'])
+# Rename 'security type' to 'security_type' for consistency with moomoo_option_df
+tiger_option_df.rename(columns={'security type': 'security_type'}, inplace=True)
+tiger_option_df = tiger_option_df.drop(columns=[
+    'symbol', 'name', 'currency', 'total p&l', 'dividends',
+    'position days','unrealized p&l', 'realized p&l'])
+tiger_option_df.rename(columns={'transactions': 'order qty'}, inplace=True)
+tiger_stock_df = tiger_df[tiger_df["security type"] == "STK"]
+
+# 1. Filter for rows where dividends are greater than 0 to create the duplicates
+div_rows = tiger_stock_df[tiger_stock_df["dividends"] > 0].copy()
+
+# 2. Modify the values on the duplicated rows
+div_rows["realized p&l"] = div_rows["dividends"]
+div_rows["unrealized p&l"] = 0
+div_rows["security type"] = "DIV"
+
+# 3. Append the duplicated rows back to the original DataFrame
+tiger_stock_df = pd.concat([tiger_stock_df, div_rows], ignore_index=True)
+tiger_stock_df = tiger_stock_df.drop(columns=[
+    'symbol', 'name', 'currency', 'total p&l',
+    'position days', 'transactions', 'expiration_date',
+    'fill time', 'option type', 'strike price', 'dividends'])
+
+# Rename 'security type' to 'security_type' for consistency
+tiger_stock_df.rename(columns={'security type': 'security_type'}, inplace=True)
+# Rename P&L columns to be consistent
+tiger_stock_df.rename(columns={'unrealized p&l': 'unrealized p&l', 'realized p&l': 'realized p&l'}, inplace=True)
+
+ib_stock_df = trading_df[trading_df['AssetClass'] == 'STK']
+
+# --- Placeholder function to fetch live prices ---
+# Replace this function or logic with your actual API / data source (e.g., yfinance)
+def get_live_price(symbol):
+    # Simulated current prices for demonstration purposes
+    live_prices = {'KO': 65.50, 'LULU': 225.00, 'MSFT': 420.00, 'NVDA': 145.00}
+    return live_prices.get(symbol, 0.0)
+
+# --- Clean hidden formatting variables ---
+ib_stock_df.columns = ib_stock_df.columns.str.strip().str.replace(r'[^\w]', '', regex=True)
+ib_stock_df['DateTime'] = pd.to_datetime(ib_stock_df['DateTime'], format='%Y%m%d;%H%M%S')
+ib_stock_df = ib_stock_df.sort_values(by='DateTime').reset_index(drop=True)
+
+# 2. Process transactions row-by-row
+portfolio = {}
+
+for index, row in ib_stock_df.iterrows():
+    symbol = row['Symbol']
+    qty = row['Quantity']
+    price = row['ClosePrice']
+
+    # Track the extra metadata columns here
+    currency = row['CurrencyPrimary']
+    asset_class = row['AssetClass']
+
+    if symbol not in portfolio:
+        portfolio[symbol] = {
+            'shares': 0.0,
+            'avg_price': 0.0,
+            'realized_pnl': 0.0,         # Renamed to strictly track closed-out trade profits
+            'markets': currency,
+            'security_type': asset_class
+        }
+
+    state = portfolio[symbol]
+
+    if qty > 0:  # BUY
+        total_cost = (state['shares'] * state['avg_price']) + (qty * price)
+        state['shares'] += qty
+        state['avg_price'] = total_cost / state['shares']
+
+    elif qty < 0:  # SELL
+        sell_qty = abs(qty)
+        # Realized P/L only builds up when selling shares
+        profit = (price - state['avg_price']) * sell_qty
+        state['realized_pnl'] += profit
+        state['shares'] -= sell_qty
+
+        # Reset cost basis if position hits zero
+        if state['shares'] <= 0:
+            state['shares'] = 0.0
+            state['avg_price'] = 0.0
+
+# 3. GENERATE COLUMNS DYNAMICALLY WITH LIVE PRICE AND TRUE UNREALIZED P/L
+summary_rows = []
+for symbol, metrics in portfolio.items():
+    qty = metrics['shares']
+    avg_price = metrics['avg_price']
+    realized_amt = metrics['realized_pnl']
+
+    # Initialize variables for live calculations
+    live_price = 0.0
+    unrealized_pnl = 0.0
+
+    # If we still hold shares, calculate true live unrealized P/L
+    if qty > 0:
+        live_price = get_live_price(symbol)
+        unrealized_pnl = (live_price - avg_price) * qty
+
+    summary_rows.append({
+        'stock': symbol,
+        'order qty': qty,
+        'average_price': round(avg_price, 2),
+        # UPDATED: All currency values below are now pure floats, no dollar signs
+        'live_price': round(live_price, 2) if qty > 0 else 0.0,
+        'realized p&l': round(realized_amt, 2),
+        'unrealized p&l': round(unrealized_pnl, 2),
+        'markets': metrics['markets'],
+        'security_type': metrics['security_type']
+    })
+
+ib_stock_summary_df = pd.DataFrame(summary_rows)
+ib_option_df = trading_df[trading_df['AssetClass'] == 'OPT']
+# extract the stock ticker from symbol
+ib_option_df["stock"] = np.where(
+  ib_option_df["Symbol"].astype(str).str.match(r"^\d+$"),   # pure digits (HK stocks)
+  ib_option_df["Symbol"],                                   # keep full symbol
+  ib_option_df["Symbol"].astype(str).str.extract(r"^([A-Za-z]+)").iloc[:, 0]  # extract letters
+)
+# extract the option expiration date from Symbol
+ib_option_df["expiration_date"] = ib_option_df["Symbol"].str.extract(r"(\d{6})")
+ib_option_df["expiration_date"] = pd.to_datetime(ib_option_df["expiration_date"], format="%y%m%d", errors='coerce')
+ib_option_df["expiration_date"] = ib_option_df["expiration_date"].dt.strftime("%d %b %y")
+
+# extract the strike price from optuons
+ib_option_df["strike_raw"] = ib_option_df["Symbol"].str.extract(r"[A-Za-z](\d+)$")
+ib_option_df["strike_raw"] = pd.to_numeric(ib_option_df["strike_raw"], errors="coerce")
+ib_option_df["strike price"] = ib_option_df["strike_raw"] / 1000
+
+ib_option_df['order qty'] = ib_option_df['Quantity'].abs()
+
+# 1. Extract the 8 consecutive digits (YYYYMMDD)
+ib_option_df["fill time"] = ib_option_df["DateTime"].str.extract(r"(\d{8})")
+
+# 2. Convert to datetime using uppercase %Y for 4-digit years
+ib_option_df["fill time"] = pd.to_datetime(ib_option_df["fill time"], format="%Y%m%d", errors='coerce')
+
+# 3. Format to "DD Mmm YY" (e.g., 31 Oct 25)
+ib_option_df["fill time"] = ib_option_df["fill time"].dt.strftime("%d %b %y")
+
+# Rename specific columns in-place or assign to DataFrame
+ib_option_df = ib_option_df.rename(columns={
+    'CurrencyPrimary': 'markets',
+    'AssetClass': 'security_type',
+    'Put/Call' : 'option type',
+    'FifoPnlRealized': 'pl'
+})
+
+ib_option_df = ib_option_df.drop(columns=['Symbol', 'Description', 'Expiry', 'DateTime', 'strike_raw', 'Quantity', 'ClosePrice'])
+# 1. Extract rows where Description contains 'DIVIDEND'
+ib_div_df = div_df[
+    div_df['Description'].str.contains('DIVIDEND', case=False, na=False)
+].copy() # Using .copy() avoids a hidden SettingWithCopyWarning
+
+# 2. Drop columns you don't need
+# Note: Removed 'Put/Call' from the drop list since you are renaming it right after!
+ib_div_df = ib_div_df.drop(columns=['Description', 'Expiry', 'Date/Time', 'DividendType', 'Type'])
+
+# 3. Rename columns to your standardized format
+ib_div_df = ib_div_df.rename(columns={
+    'CurrencyPrimary': 'markets',
+    'AssetClass': 'security_type',
+    'Put/Call' : 'option_type',
+    'Amount': 'realized p&l',
+    'Symbol': 'stock'
+})
+
+# 4. Set security type explicitly to 'DIV'
+ib_div_df['security_type'] = 'DIV'
+
+# 5. Group by stock, SUM the math column, and KEEP the first text string for others
+agg_rules = {
+    'realized p&l': 'sum',
+    'markets': 'first',
+    'security_type': 'first'
+}
+
+ib_div_df = ib_div_df.groupby('stock').agg(agg_rules).reset_index()
+
+# 6. Sort by the highest profit
+ib_div_df = ib_div_df.sort_values(by='realized p&l', ascending=False)
+# 1. Add the "Brokers" column to each DataFrame
+moomoo_stock_df['Brokers'] = 'Moomoo'
+tiger_stock_df['Brokers'] = 'Tiger'
+ib_stock_summary_df['Brokers'] = 'IB'
+ib_div_df['Brokers'] = 'IB'
+
+# 1.5 Cleanly reset the row indices to prevent internal alignment errors
+moomoo_stock_df = moomoo_stock_df.reset_index(drop=True)
+tiger_stock_df = tiger_stock_df.reset_index(drop=True)
+ib_stock_summary_df = ib_stock_summary_df.reset_index(drop=True)
+
+# 2. Stack the DataFrames vertically (This will now run smoothly!)
+combined_stock_df = pd.concat([moomoo_stock_df, tiger_stock_df, ib_stock_summary_df, ib_div_df], ignore_index=True)
+
+# 3. Clean column names
+combined_stock_df.columns = (
+    combined_stock_df.columns
+    .str.replace(r'[&%()\- ]', '_', regex=True)
+    .str.replace(r'_{2,}', '_', regex=True)
+    .str.strip('_')
+)
+
+# 4. Fill NaNs and calculate P&L
+cols_to_fill = ['realized_p_l', 'unrealized_p_l']
+combined_stock_df[cols_to_fill] = combined_stock_df[cols_to_fill].fillna(0)
+combined_stock_df['pl'] = combined_stock_df['unrealized_p_l'] + combined_stock_df['realized_p_l']
+
+# 1. Add the "Brokers" column to each DataFrame
+moomoo_option_df['Brokers'] = 'Moomoo'
+tiger_option_df['Brokers'] = 'Tiger'
+ib_option_df['Brokers'] = 'IB'
+
+# 2. Stack the DataFrames vertically, matching column names
+combined_option_df = pd.concat([moomoo_option_df, tiger_option_df, ib_option_df], ignore_index=True)
+combined_option_df.columns = (
+    combined_option_df.columns
+    .str.replace(r'[&%()\- ]', '_', regex=True) # Replace special characters with _
+    .str.replace(r'_{2,}', '_', regex=True)     # Clean up any double underscores __
+    .str.strip('_')                            # Strip leading/trailing underscores
+)
+combined_option_df
+
+# 1. Convert month_year to datetime to allow relative date comparison
+# (Format argument is auto-inferred; adjust if yours is custom, e.g., format='%b %Y')
+investment_summary['month_year_dt'] = pd.to_datetime(investment_summary['month_year'])
+
+# 2. Get the first day of the current month
+first_of_this_month = pd.Timestamp.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+# 3. Filter for Crypto, non-zero P&L, and month_year strictly before current month (< first_of_this_month)
+crypto_pl_df = investment_summary[
+    (investment_summary['Brokers'].str.contains('Crypto', case=False, na=False)) &
+    (investment_summary['P_L'] != 0) &
+    (investment_summary['month_year_dt'] < first_of_this_month)
+][['month_year', 'Brokers', 'P_L']]
+
+# View the extracted columns
+crypto_pl_df
+combined_df = pd.concat([combined_option_df, combined_stock_df], ignore_index=True)
+
+# Ensure 'realized_p_l', 'unrealized_p_l', and 'pl' are numeric
+# These columns might contain string values (e.g., from ib_stock_summary_df) which prevents multiplication.
+numeric_cols_to_clean = ['realized_p_l', 'unrealized_p_l', 'pl']
+for col in numeric_cols_to_clean:
+    if col in combined_df.columns:
+        combined_df[col] = combined_df[col].astype(str).str.replace(r'[$,]', '', regex=True)
+        combined_df[col] = pd.to_numeric(combined_df[col], errors='coerce').fillna(0)
+
+# Fetch live currency rates against SGD
+usd_sgd = yf.Ticker("USDSGD=X").history(period="1d")['Close'].iloc[-1]
+hkd_sgd = yf.Ticker("HKDSGD=X").history(period="1d")['Close'].iloc[-1]
+
+# 2. Define conditions based on the market column
+conditions = [
+    combined_df['markets'].str.upper().str.contains('US|USD', na=False),
+    combined_df['markets'].str.upper().str.contains('HK|HKD', na=False),
+    combined_df['markets'].str.upper().str.contains('SG|SGD', na=False)
+]
+
+choices = [
+    usd_sgd,
+    hkd_sgd,
+    1.0
+]
+
+# 3. Create the FX rate column and calculate SGD value
+combined_df['fx_rate'] = np.select(conditions, choices, default=1.0)
+combined_df['realized_p_l'] = combined_df['realized_p_l'] * combined_df['fx_rate']
+combined_df['unrealized_p_l'] = combined_df['unrealized_p_l'] * combined_df['fx_rate']
+combined_df['pl'] = combined_df['pl'] * combined_df['fx_rate']
+combined_df['stock'] = combined_df['stock'].str.strip().str.upper()
+
+# Sector mapping lookup
+SECTOR_LOOKUP = {
+    # Main Tech Sector Names
+    'Information Technology': 'Tech',
+    'Technology': 'Tech',                           # Common alternative API naming
+    'Semiconductors': 'Tech',                        # Sometimes returned as sector/industry
+    'Software': 'Tech',
+
+    # Communication
+    'Communication Services': 'Communication',
+    'Telecommunications': 'Communication',           # Older/alternative provider label
+    'Media & Entertainment': 'Communication',
+
+    # Consumer
+    'Consumer Cyclical': 'Consumer',
+    'Consumer Defensive': 'Consumer',
+    'Consumer Discretionary': 'Consumer',           # Official GICS name for Cyclical
+    'Consumer Staples': 'Consumer',                 # Official GICS name for Defensive
+
+    # Financials
+    'Financial Services': 'Financial',
+    'Financials': 'Financial',
+    'Banking': 'Financial',
+
+    # Commodities & Energy
+    'Basic Materials': 'Commodity',
+    'Materials': 'Commodity',                        # Shortened GICS name
+    'Energy': 'Commodity',
+    'Utilities': 'Commodity'                        # Often grouped with hard assets/commodities
+}
+
+def get_stock_category(ticker):
+    try:
+        # Handle Gold/Commodity ETFs directly by symbol pattern
+        if ticker in ['IAU', 'GLD', 'SLV', 'USO']:
+            return 'Commodity'
+
+        info = yf.Ticker(ticker).info
+        sector = info.get('sector', '')
+        quote_type = info.get('quoteType', '')
+
+        # Crypto check
+        if quote_type == 'CRYPTOCURRENCY' or 'Crypto' in sector or str(ticker).endswith('-USD'):
+            return 'Crypto'
+
+        # Return mapped sector or default to 'Other'
+        return SECTOR_LOOKUP.get(sector, 'Other')
+
+    except Exception:
+        return 'Other'
+
+# 1. Extract only unique tickers (dropna removes null values if any exist)
+unique_stocks = combined_df['stock'].dropna().drop_duplicates().tolist()
+
+# 2. Fetch categories ONLY for unique tickers (Fast: runs yfinance once per unique ticker)
+stock_type_mapping = {ticker: get_stock_category(ticker) for ticker in unique_stocks}
+
+# 3. Map back to the full DataFrame instantly
+combined_df['stock_type'] = combined_df['stock'].map(stock_type_mapping).fillna('Other')
+# 1. Create a formatted DataFrame aligned with combined_df structure
+crypto_formatted = pd.DataFrame(index=crypto_pl_df.index)
+
+# 2. Map existing crypto columns to combined_df schema
+# 'Brokers' maps to 'Brokers', 'security_type', and 'stock_type'
+crypto_formatted['Brokers'] = crypto_pl_df['Brokers']
+crypto_formatted['security_type'] = crypto_pl_df['Brokers']
+crypto_formatted['stock_type'] = crypto_pl_df['Brokers']
+crypto_formatted['stock'] = crypto_pl_df['Brokers']
+
+# 'P_L' maps to 'pl'
+crypto_formatted['pl'] = crypto_pl_df['P_L']
+
+# 3. Fill remaining combined_df columns with NaN
+for col in combined_df.columns:
+    if col not in crypto_formatted.columns:
+        crypto_formatted[col] = np.nan
+
+# Reorder columns to match combined_df exactly
+crypto_formatted = crypto_formatted[combined_df.columns]
+
+# 4. Concatenate into combined_df
+combined_df = pd.concat([combined_df, crypto_formatted], ignore_index=True)
+
+combined_df['option_type'] = combined_df['option_type'].map({'PUT': 'P', 'CALL': 'C'})
+combined_df = combined_df.drop(columns=['fx_rate', 'total', 'order_amount'])
+
 # ==========================================
 # 3. Merge Files
 # ==========================================
@@ -342,90 +898,217 @@ investment_summary["month_year"] = (
     .astype("datetime64[ns]")
 )
 
-# 3. Sum all numeric columns across all brokers by month_year (sorted oldest -> newest for calculations)
-monthly_investment_summary = (
-    investment_summary.drop(columns=["Brokers"], errors="ignore")
-    .groupby("month_year", as_index=False)
-    .sum()
-    .sort_values("month_year", ascending=True)
-    .reset_index(drop=True)
+withdraw_deposit_df = div_df.copy()
+withdraw_deposit_df['Type'] = np.where(withdraw_deposit_df['Amount'] > 0, 'Deposit', 'Withdraw')
+withdraw_deposit_df.head()
+
+# Clean and convert the 'Date/Time' column to 'YYYY-MM' period format
+withdraw_deposit_df['Date/Time'] = withdraw_deposit_df['Date/Time'].astype(str).str.split(';').str[0]
+withdraw_deposit_df['Date/Time'] = pd.to_datetime(withdraw_deposit_df['Date/Time'], format='%Y%m%d')
+withdraw_deposit_df['Date/Time'] = withdraw_deposit_df['Date/Time'].dt.to_period('M') # Convert to month period
+
+# Pivot the type column to individual Deposit and Withdraw to match investment_summary
+pivot_df = withdraw_deposit_df.groupby(['Date/Time', 'CurrencyPrimary']).apply(lambda x:
+    pd.Series({
+        'Deposit(SGD)': x[x['Type'] == 'Deposit']['Amount'].sum(),
+        'Withdraw(SGD)': -x[x['Type'] == 'Withdraw']['Amount'].sum() # Negate withdrawal amounts
+    }), include_groups=False
+).reset_index()
+
+pivot_df = pivot_df.fillna(0)
+
+monthly_pivot_df = pivot_df.groupby('Date/Time').agg({
+    'Deposit(SGD)': 'sum',
+    'Withdraw(SGD)': 'sum'
+}).reset_index()
+
+monthly_pivot_df = monthly_pivot_df.rename(columns={'Date/Time': 'month_year'})
+# Convert 'ReportDate' to datetime objects
+balance_df['ReportDate'] = pd.to_datetime(balance_df['ReportDate'], format='%Y%m%d')
+
+# Sort by date so that the latest date (and last row) comes last
+balance_df = balance_df.sort_values('ReportDate')
+
+# Extract year and month as Period object
+balance_df['YearMonth'] = balance_df['ReportDate'].dt.to_period('M')
+
+# Drop duplicates, keeping only the last (latest) row for each month-year
+balance_df = balance_df.drop_duplicates(subset=['YearMonth'], keep='last')
+
+# Drop unnecessary columns
+balance_df = balance_df.drop(columns=['CurrencyPrimary',
+                                      'CashLong', 'CashShort',
+                                      'TotalLong', 'TotalShort',
+                                      'ReportDate'])
+
+# Rename 'YearMonth' to 'month_year' for merging
+balance_df = balance_df.rename(columns={
+    'YearMonth': 'month_year',
+    'Cash': 'ending_cash_balance',
+    'Total': 'ending_total_assets'
+})
+
+# Merge monthly_pivot_df and balance_df on 'month_year'
+merged_ib_account_df = pd.merge(monthly_pivot_df, balance_df, on='month_year', how='outer')
+
+merged_ib_account_df['Brokers'] = 'IB'
+investment_summary = pd.concat([investment_summary, merged_ib_account_df], ignore_index=True)
+
+# 1. Convert everything to string first, then parse mixed date formats
+investment_summary["month_year"] = (
+    pd.to_datetime(investment_summary["month_year"].astype(str), format="mixed")
+    + pd.offsets.MonthEnd(0)
 )
 
-# 4. Calculate total portfolio Previous Month Assets, P&L, P&L %, and Time-Weighted Cumulative Return
-monthly_investment_summary["previous_month_assets"] = (
-    monthly_investment_summary["ending_total_assets"].shift(1).fillna(0.0)
-)
-monthly_investment_summary.loc[0, "previous_month_assets"] = monthly_investment_summary.loc[0, "Deposit(SGD)"]
+# 2. Convert relevant columns to numeric, handling commas
+numeric_cols = ["ending_total_assets", "Deposit(SGD)", "Withdraw(SGD)"]
+for col in numeric_cols:
+  if col in investment_summary.columns:
+    investment_summary[col] = pd.to_numeric(
+        investment_summary[col]
+        .astype(str)
+        .str.replace(",", "", regex=False),
+        errors="coerce",
+    ).fillna(0)
 
+# 3. Chronological sorting by datetime and Broker
+investment_summary = investment_summary.sort_values(by=["month_year", "Brokers"])
+
+# 4. Shift ending_total_assets within Broker group
+investment_summary["previous_month_assets"] = (
+    investment_summary.groupby("Brokers")["ending_total_assets"]
+    .shift(1)
+    .fillna(0)
+)
+
+# 5. Handle initial row deposits for previous_month_assets
+first_row_indices = investment_summary.groupby("Brokers").head(1).index
+investment_summary.loc[first_row_indices, "previous_month_assets"] = (
+    investment_summary.loc[first_row_indices, "Deposit(SGD)"]
+)
+
+# 6. P&L Calculations
 full_pnl = (
-    monthly_investment_summary["ending_total_assets"]
-    - monthly_investment_summary["previous_month_assets"]
-    - monthly_investment_summary["Deposit(SGD)"]
-    + monthly_investment_summary["Withdraw(SGD)"]
+    investment_summary["ending_total_assets"]
+    - investment_summary["previous_month_assets"]
+    - investment_summary["Deposit(SGD)"]
+    + investment_summary["Withdraw(SGD)"]
 )
+
 first_row_pnl = (
-    monthly_investment_summary["ending_total_assets"]
-    - monthly_investment_summary["previous_month_assets"]
+    investment_summary["ending_total_assets"]
+    - investment_summary["previous_month_assets"]
 )
 
-monthly_investment_summary["P&L"] = np.where(
-    monthly_investment_summary.index == 0, first_row_pnl, full_pnl
+investment_summary["P&L"] = np.where(
+    investment_summary.index.isin(first_row_indices), first_row_pnl, full_pnl
 )
-monthly_investment_summary["P&L(percent)"] = np.where(
-    monthly_investment_summary["previous_month_assets"] != 0,
-    monthly_investment_summary["P&L"] / monthly_investment_summary["previous_month_assets"],
-    0.0,
+
+investment_summary["P&L(percent)"] = np.where(
+    investment_summary["previous_month_assets"] != 0,
+    investment_summary["P&L"] / investment_summary["previous_month_assets"],
+    0,
 )
-monthly_investment_summary["Cumulative_R"] = (1 + monthly_investment_summary["P&L(percent)"]).cumprod() - 1
 
-# 5. Fetch S&P 500 historical data
-start_date = monthly_investment_summary["month_year"].min().strftime("%Y-%m-%d")
-end_date = (monthly_investment_summary["month_year"].max() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+# 7. Cumulative Returns (time weight returns)
+investment_summary["Cumulative_R"] = (
+    1 + investment_summary["P&L(percent)"]
+).groupby(investment_summary["Brokers"]).cumprod() - 1
 
-sp500_data = yf.download("^GSPC", start=start_date, end=end_date)[["Close"]].reset_index()
+# 8. Clean up column names for BigQuery compatibility
+investment_summary.columns = (
+    investment_summary.columns.str.replace(r"[&%()\- ]", "_", regex=True)
+    .str.replace(r"_{2,}", "_", regex=True)
+    .str.strip("_")
+)
+
+# 1. Define target columns
+selected_columns = [
+    'Deposit_SGD', 'Withdraw_SGD', 'ending_total_assets',
+    'previous_month_assets', 'P_L', 'ending_cash_balance'
+]
+
+# 2. Clean non-numeric characters and coerce to float
+for col in selected_columns:
+    if col in investment_summary.columns:
+        investment_summary[col] = (
+            investment_summary[col]
+            .astype(str)
+            .str.replace(',', '', regex=False)
+        )
+        investment_summary[col] = pd.to_numeric(investment_summary[col], errors='coerce').fillna(0)
+
+# 3. Group by month_year on combined_summary
+combined_summary = investment_summary.groupby('month_year', as_index=False)[selected_columns].sum()
+
+# 4. Calculate total monthly return (%) on aggregated totals
+combined_summary['Total_Return(%)'] = np.where(
+    combined_summary['previous_month_assets'] != 0,
+    (combined_summary['P_L'] / combined_summary['previous_month_assets']),
+    0
+)
+
+combined_summary['Cumulative_R_total'] = (1 + (combined_summary['Total_Return(%)'])).cumprod() - 1
+
+# 1. Clean up existing columns and sort cleanly ONCE
+if 'S&P' in combined_summary.columns:
+    combined_summary = combined_summary.drop(columns=['S&P'])
+combined_summary['month_year'] = pd.to_datetime(combined_summary['month_year'])
+combined_summary = combined_summary.sort_values('month_year')
+
+# 2. Extract accurate date ranges
+start_date = combined_summary['month_year'].min().strftime('%Y-%m-%d')
+end_date = (combined_summary['month_year'].max() + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
+
+# 3. Fetch S&P 500 historical data
+sp500_data = yf.download('^GSPC', start=start_date, end=end_date)[['Close']].reset_index()
+
 if isinstance(sp500_data.columns, pd.MultiIndex):
     sp500_data.columns = sp500_data.columns.get_level_values(0)
 
-sp500_data.rename(columns={"Date": "month_year", "Close": "S&P"}, inplace=True)
-sp500_data["month_year"] = pd.to_datetime(sp500_data["month_year"]).astype("datetime64[ns]")
-sp500_data = sp500_data.sort_values("month_year").reset_index(drop=True)
+sp500_data.rename(columns={'Date': 'month_year', 'Close': 'S&P'}, inplace=True)
+sp500_data['month_year'] = pd.to_datetime(sp500_data['month_year'])
+sp500_data = sp500_data.sort_values('month_year')
 
-sp500_data["previous month s&p"] = sp500_data["S&P"].shift(1)
-sp500_data["S&P(percent)"] = (sp500_data["S&P"] - sp500_data["previous month s&p"]) / sp500_data["previous month s&p"]
-sp500_data["SP500_Cumulative_R"] = (1 + sp500_data["S&P(percent)"].fillna(0)).cumprod() - 1
+# 🔥 FIX: Calculate S&P Returns on the isolated index data BEFORE merging.
+# This prevents different brokers from mixing up your chronological shifts!
+sp500_data['previous month s&p'] = sp500_data['S&P'].shift(1)
+sp500_data['S&P(percent)'] = (sp500_data['S&P'] - sp500_data['previous month s&p']) / sp500_data['previous month s&p']
+sp500_data['SP500_Cumulative_R'] = (1 + sp500_data['S&P(percent)'].fillna(0)).cumprod() - 1
 
 # 4. Fetch historical Fear & Greed data from Alternative.me API
 url = "https://api.alternative.me/fng/?limit=0"
 response = requests.get(url).json()
 
-fg_df = pd.DataFrame(response["data"])
-fg_df["month_year"] = pd.to_datetime(fg_df["timestamp"].astype(int), unit="s").astype("datetime64[ns]")
-fg_df["Fear_and_Greed_Index"] = fg_df["value"].astype(float)
-fg_df = fg_df.sort_values("month_year").reset_index(drop=True)
+fg_df = pd.DataFrame(response['data'])
+fg_df['month_year'] = pd.to_datetime(fg_df['timestamp'].astype(int), unit='s')
+fg_df['Fear_and_Greed_Index'] = fg_df['value'].astype(float)
+fg_df = fg_df.sort_values('month_year').reset_index(drop=True)
 
-# 7. Merge S&P 500 and Fear & Greed onto the summed monthly table
-monthly_investment_summary = pd.merge_asof(
-    monthly_investment_summary,
+# 5. Merge S&P data columns back into your main multi-broker summary dataframe
+combined_summary = pd.merge_asof(
+    combined_summary,
     sp500_data,
-    on="month_year",
-    direction="backward",
-)
-monthly_investment_summary = pd.merge_asof(
-    monthly_investment_summary,
-    fg_df[["month_year", "Fear_and_Greed_Index"]],
-    on="month_year",
-    direction="backward",
+    on='month_year',
+    direction='backward'
 )
 
-# 8. Clean column names and sort from latest date first for display/export
-monthly_investment_summary.columns = (
-    monthly_investment_summary.columns
-    .str.replace(r"[&%()\- ]", "_", regex=True)
-    .str.replace(r"_{2,}", "_", regex=True)
-    .str.strip("_")
+# 6. Merge Fear & Greed data columns onto your summary dataframe
+combined_summary = pd.merge_asof(
+    combined_summary,
+    fg_df[['month_year', 'Fear_and_Greed_Index']],
+    on='month_year',
+    direction='backward'
 )
 
-monthly_investment_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
+combined_summary.columns = (
+    combined_summary.columns
+    .str.replace(r'[&%()\- ]', '_', regex=True) # Replace special characters with _
+    .str.replace(r'_{2,}', '_', regex=True)     # Clean up any double underscores __
+    .str.strip('_')                            # Strip leading/trailing underscores
+)
+
+monthly_investment_summary = combined_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
 print(monthly_investment_summary.head())
 
 expense_df = expense.copy()
@@ -551,7 +1234,8 @@ monthly_summary = monthly_investment_summary.sort_values("month_year", ascending
 print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense", "Expense_Ratio"]].head())
 
 os.makedirs("data/processed", exist_ok=True)
-
+investment_summary.to_csv("data/processed/brokers_monthly_summary.csv", index=False)
+combined_df.to_csv("data/processed/brokers.csv", index=False)
 summary_df.to_csv("data/processed/summary.csv", index=False)
 monthly_summary.to_csv("data/processed/monthly_summary.csv", index=False)
 
