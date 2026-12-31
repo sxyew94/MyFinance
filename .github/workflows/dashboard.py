@@ -1464,7 +1464,7 @@ elif active_page == "📈  Investment":
         with tm_head_col:
             st.markdown(
                 "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 6px;'>"
-                "Total P&L by Stock (Green = Profit • Red = Loss)"
+                "Total P&L by Stocks"
                 "</div>",
                 unsafe_allow_html=True,
             )
