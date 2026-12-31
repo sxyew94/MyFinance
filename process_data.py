@@ -324,49 +324,6 @@ balance_df = combined_tables['Table_1']
 trading_df = combined_tables['Table_2']
 div_df = combined_tables['Table_3']
 
-# Search recursively in the GitHub repo for files starting with "STOCK_P&L" - tiger
-matching_files = sorted(glob.glob("**/STOCK_P&L*", recursive=True))
-
-if not matching_files:
-    print("No files found matching the pattern 'STOCK_P&L'")
-    tiger_df = pd.DataFrame()
-else:
-    # Pick the latest file alphabetically (e.g., by date/version in filename)
-    latest_file_path_stock = matching_files[-1]
-    latest_file_name_stock = os.path.basename(latest_file_path_stock)
-
-    print(f"Latest file path: {latest_file_path_stock}")
-    print(f"Latest file name: {latest_file_name_stock}")
-
-    tiger_df = pd.read_excel(latest_file_path_stock)
-
-# 3. Moomoo CSV files whose filename CONTAINS "History-Margin"
-matching_files_moomoo = sorted(glob.glob("**/*History-Margin*", recursive=True))
-moomoo_df = pd.concat(
-    [pd.read_csv(f) for f in matching_files_moomoo], ignore_index=True
-)
-# ==========================================
-# 3. Merge Files
-# ==========================================
-# 1. Clean numeric columns on raw investment_summary
-num_cols = [c for c in investment_summary.columns if c not in ["month_year", "Brokers"]]
-for col in num_cols:
-    investment_summary[col] = (
-        pd.to_numeric(
-            investment_summary[col].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
-            errors="coerce",
-        )
-        .fillna(0.0)
-    )
-
-# 2. Normalize month_year to YYYY-MM-01 (disregarding day)
-investment_summary["month_year"] = (
-    pd.to_datetime(investment_summary["month_year"].astype(str).str.strip(), format="mixed", errors="coerce")
-    .dt.to_period("M")
-    .dt.to_timestamp()
-    .astype("datetime64[ns]")
-)
-
 withdraw_deposit_df = div_df.copy()
 withdraw_deposit_df['Type'] = np.where(withdraw_deposit_df['Amount'] > 0, 'Deposit', 'Withdraw')
 withdraw_deposit_df.head()
@@ -392,6 +349,7 @@ monthly_pivot_df = pivot_df.groupby('Date/Time').agg({
 }).reset_index()
 
 monthly_pivot_df = monthly_pivot_df.rename(columns={'Date/Time': 'month_year'})
+
 # Convert 'ReportDate' to datetime objects
 balance_df['ReportDate'] = pd.to_datetime(balance_df['ReportDate'], format='%Y%m%d')
 
@@ -421,6 +379,7 @@ balance_df = balance_df.rename(columns={
 merged_ib_account_df = pd.merge(monthly_pivot_df, balance_df, on='month_year', how='outer')
 
 merged_ib_account_df['Brokers'] = 'IB'
+
 investment_summary = pd.concat([investment_summary, merged_ib_account_df], ignore_index=True)
 
 # 1. Convert everything to string first, then parse mixed date formats
@@ -577,8 +536,30 @@ combined_summary.columns = (
     .str.strip('_')                            # Strip leading/trailing underscores
 )
 
-monthly_investment_summary = combined_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
-print(monthly_investment_summary.head())
+# Display final optimized dataset
+monthly_investment_summary = combined_summary
+
+# Search recursively in the GitHub repo for files starting with "STOCK_P&L" - tiger
+matching_files = sorted(glob.glob("**/STOCK_P&L*", recursive=True))
+
+if not matching_files:
+    print("No files found matching the pattern 'STOCK_P&L'")
+    tiger_df = pd.DataFrame()
+else:
+    # Pick the latest file alphabetically (e.g., by date/version in filename)
+    latest_file_path_stock = matching_files[-1]
+    latest_file_name_stock = os.path.basename(latest_file_path_stock)
+
+    print(f"Latest file path: {latest_file_path_stock}")
+    print(f"Latest file name: {latest_file_name_stock}")
+
+    tiger_df = pd.read_excel(latest_file_path_stock)
+
+# 3. Moomoo CSV files whose filename CONTAINS "History-Margin"
+matching_files_moomoo = sorted(glob.glob("**/*History-Margin*", recursive=True))
+moomoo_df = pd.concat(
+    [pd.read_csv(f) for f in matching_files_moomoo], ignore_index=True
+)
 
 # drop those which transactions were cancelled.
 moomoo_df = moomoo_df[moomoo_df['Status'] != 'Cancelled']
@@ -932,6 +913,7 @@ ib_div_df = ib_div_df.groupby('stock').agg(agg_rules).reset_index()
 
 # 6. Sort by the highest profit
 ib_div_df = ib_div_df.sort_values(by='realized p&l', ascending=False)
+
 # 1. Add the "Brokers" column to each DataFrame
 moomoo_stock_df['Brokers'] = 'Moomoo'
 tiger_stock_df['Brokers'] = 'Tiger'
@@ -972,8 +954,6 @@ combined_option_df.columns = (
     .str.replace(r'_{2,}', '_', regex=True)     # Clean up any double underscores __
     .str.strip('_')                            # Strip leading/trailing underscores
 )
-combined_option_df
-
 # 1. Convert month_year to datetime to allow relative date comparison
 # (Format argument is auto-inferred; adjust if yours is custom, e.g., format='%b %Y')
 investment_summary['month_year_dt'] = pd.to_datetime(investment_summary['month_year'])
@@ -1107,6 +1087,7 @@ combined_df = pd.concat([combined_df, crypto_formatted], ignore_index=True)
 
 combined_df['option_type'] = combined_df['option_type'].map({'PUT': 'P', 'CALL': 'C'})
 combined_df = combined_df.drop(columns=['fx_rate', 'total', 'order_amount'])
+combined_df.head()
 
 expense_df = expense.copy()
 
