@@ -1572,54 +1572,64 @@ elif active_page == "📈  Investment":
     # ==========================================
     # Cumulative Return Comparison: Portfolio vs. S&P 500
     # ==========================================
-    if not monthly_df.empty and {"month_year", "Cumulative_R_total", "SP500 Cumulative R"}.issubset(monthly_df.columns):
-        st.markdown(
-            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
-            "Cumulative Return (%): My Portfolio vs. S&P 500"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+    if not monthly_df.empty:
+        monthly_df.columns = monthly_df.columns.str.strip()
 
-        perf_df = monthly_df.copy()
-        perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
-        perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
+        # Find matching columns case-insensitively
+        col_map = {c.lower().replace(" ", "_"): c for c in monthly_df.columns}
+        port_col = col_map.get("cumulative_r_total")
+        sp_col = col_map.get("sp500_cumulative_r") or col_map.get("s&p_cumulative_r")
 
-        # Convert decimal returns into percentages
-        perf_df["Portfolio_Cum_Ret"] = pd.to_numeric(perf_df["Cumulative_R_total"], errors="coerce") * 100
-        perf_df["SP500_Cum_Ret"] = pd.to_numeric(perf_df["SP500 Cumulative R"], errors="coerce") * 100
-
-        fig_bench = go.Figure()
-
-        fig_bench.add_trace(
-            go.Scatter(
-                x=perf_df["month_year"],
-                y=perf_df["Portfolio_Cum_Ret"],
-                mode="lines+markers",
-                name="My Portfolio (%)",
-                line=dict(color="#1DB954", width=3),
-                hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
+        if "month_year" in monthly_df.columns and port_col and sp_col:
+            st.markdown(
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
+                "Cumulative Return (%): My Portfolio vs. S&P 500"
+                "</div>",
+                unsafe_allow_html=True,
             )
-        )
 
-        fig_bench.add_trace(
-            go.Scatter(
-                x=perf_df["month_year"],
-                y=perf_df["SP500_Cum_Ret"],
-                mode="lines",
-                name="S&P 500 (%)",
-                line=dict(color="#60A5FA", width=2.5, dash="dot"),
-                hovertemplate="%{y:+.2f}%<extra>S&P 500</extra>",
+            perf_df = monthly_df.copy()
+            perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
+            perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
+
+            # Convert decimal returns into percentages
+            perf_df["Portfolio_Cum_Ret"] = pd.to_numeric(perf_df[port_col], errors="coerce") * 100
+            perf_df["SP500_Cum_Ret"] = pd.to_numeric(perf_df[sp_col], errors="coerce") * 100
+
+            fig_bench = go.Figure()
+
+            fig_bench.add_trace(
+                go.Scatter(
+                    x=perf_df["month_year"],
+                    y=perf_df["Portfolio_Cum_Ret"],
+                    mode="lines+markers",
+                    name="My Portfolio (%)",
+                    line=dict(color="#1DB954", width=3),
+                    hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
+                )
             )
-        )
 
-        fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)")
-        fig_bench = style_fig(fig_bench, height=400)
-        fig_bench.update_layout(
-            yaxis_title="Cumulative Return (%)",
-            yaxis_ticksuffix="%",
-            hovermode="x unified",
-            margin=dict(t=20, b=20, l=10, r=10),
-        )
+            fig_bench.add_trace(
+                go.Scatter(
+                    x=perf_df["month_year"],
+                    y=perf_df["SP500_Cum_Ret"],
+                    mode="lines",
+                    name="S&P 500 (%)",
+                    line=dict(color="#60A5FA", width=2.5, dash="dot"),
+                    hovertemplate="%{y:+.2f}%<extra>S&P 500</extra>",
+                )
+            )
 
-        st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
+            fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)")
+            fig_bench = style_fig(fig_bench, height=400)
+            fig_bench.update_layout(
+                yaxis_title="Cumulative Return (%)",
+                yaxis_ticksuffix="%",
+                hovermode="x unified",
+                margin=dict(t=20, b=20, l=10, r=10),
+            )
+
+            st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.warning(f"Benchmark columns not found. Available columns: {list(monthly_df.columns)}")
 
