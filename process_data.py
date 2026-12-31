@@ -1215,6 +1215,27 @@ for col in ["CPF", "salary", "saving", "Total_Expense", "Expense_Ratio"]:
 monthly_summary = monthly_investment_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
 
 print(monthly_summary[["month_year", "ending_total_assets", "CPF", "salary", "saving", "Total_Expense", "Expense_Ratio"]].head())
+# Fetch S&P 500 (SP500) and Nasdaq Composite (NASDAQCOM) from FRED CSV
+for col_name, fred_id in [("SP500_Close", "SP500"), ("Nasdaq_Close", "NASDAQCOM")]:
+    fred_url = "https://stlouisfed.org" + fred_id
+    try:
+        fdf = pd.read_csv(fred_url)
+        dcol = fdf.columns[0]
+        fdf[dcol] = pd.to_datetime(fdf[dcol], errors="coerce")
+        fdf[fred_id] = pd.to_numeric(fdf[fred_id], errors="coerce")
+        fdf = fdf.dropna(subset=[dcol, fred_id])
+        fdf["month_year"] = fdf[dcol].dt.to_period("M").dt.to_timestamp().astype("datetime64[ns]")
+        m_close = fdf.sort_values(dcol).groupby("month_year", as_index=False)[fred_id].last()
+        m_close.rename(columns={fred_id: col_name}, inplace=True)
+        monthly_summary = pd.merge(monthly_summary, m_close, on="month_year", how="left")
+    except Exception as e:
+        print(f"Warning: Could not fetch {fred_id}: {e}")
+        monthly_summary[col_name] = pd.NA
+
+monthly_summary = monthly_summary.sort_values("month_year", ascending=True)
+monthly_summary[["SP500_Close", "Nasdaq_Close"]] = monthly_summary[["SP500_Close", "Nasdaq_Close"]].ffill().bfill()
+monthly_summary = monthly_summary.sort_values("month_year", ascending=False).reset_index(drop=True)
+
 
 os.makedirs("data/processed", exist_ok=True)
 investment_summary.to_csv("data/processed/brokers_monthly_summary.csv", index=False)
