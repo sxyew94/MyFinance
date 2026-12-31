@@ -514,19 +514,18 @@ fg_df['Fear_and_Greed_Index'] = fg_df['value'].astype(float)
 fg_df = fg_df.sort_values('month_year').reset_index(drop=True)
 
 # 5. Merge S&P data columns back into your main multi-broker summary dataframe
-combined_summary = pd.merge_asof(
-    combined_summary,
-    sp500_data,
-    on='month_year',
-    direction='backward'
+combined_summary['month_year'] = pd.to_datetime(
+    combined_summary['month_year']
+).astype('datetime64[ns]')
+sp500_data['month_year'] = pd.to_datetime(sp500_data['month_year']).astype(
+    'datetime64[ns]'
 )
 
-# 6. Merge Fear & Greed data columns onto your summary dataframe
 combined_summary = pd.merge_asof(
-    combined_summary,
-    fg_df[['month_year', 'Fear_and_Greed_Index']],
+    combined_summary.sort_values('month_year'),
+    sp500_data.sort_values('month_year'),
     on='month_year',
-    direction='backward'
+    direction='backward',
 )
 
 combined_summary.columns = (
