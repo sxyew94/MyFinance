@@ -260,6 +260,22 @@ def load_data():
             brokers_df[col] = pd.to_numeric(brokers_df[col], errors="coerce").fillna(0.0)
         else:
             brokers_df[col] = 0.0
+@st.cache_data(ttl=86400)
+def load_benchmarks():
+    result = {}
+    stooq_map = {"^GSPC": "%5Espx", "^IXIC": "%5Endq"}
+
+    for label, sym in stooq_map.items():
+        url = f"https://stooq.com{sym}&i=m"
+        try:
+            s_df = pd.read_csv(url)
+            s_df["Date"] = pd.to_datetime(s_df["Date"]).dt.to_period("M").dt.to_timestamp()
+            s = s_df.set_index("Date")["Close"].dropna().groupby(level=0).last()
+            result[label] = s
+        except Exception:
+            result[label] = pd.Series(dtype=float)
+
+    return pd.DataFrame(result)
 
     # Exclude current in-progress month from Overview Asset KPIs
     monthly_df = (
