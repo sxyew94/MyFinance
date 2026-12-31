@@ -950,7 +950,282 @@ elif active_page == "💸  Expense":
                     st.session_state["exp_sel_month"] = new_mo
                     st.rerun()
 
-            # 2. Monthly Avg Spend by Category + YoY % Change Metrics Directly Below
+                        # 2. Monthly Avg Spend by Category (Vertical Bars + Green Last-Year Benchmark Lines) + YoY Metrics Below
+            if sel_mo:
+                cat_base_df = curr_yr_all[curr_yr_all["month_year"].dt.strftime("%b %Y") == sel_mo].copy()
+                cat_divisor = 1
+            else:
+                cat_base_df = curr_yr_all[curr_yr_all["month_year"] < current_month_start].copy()
+                cat_divisor = max(cat_base_df["month_year"].nunique(), 1)
+
+            cat_summary = (
+                cat_base_df.groupby("Category", as_index=False)["Amount"]
+                .sum()
+                .assign(Avg_Amount=lambda d: d["Amount"] / cat_divisor)
+                .sort_values("Avg_Amount", ascending=False)
+                .reset_index(drop=True)
+            )
+            cat_summary = cat_summary[cat_summary["Avg_Amount"] > 0].reset_index(drop=True)
+
+            yoy_lookup = {}
+            if prev_months_count > 0:
+                curr_all_completed = expense_df[
+                    (expense_df["Year"] == selected_exp_year) & (expense_df["month_year"] < current_month_start)
+                ]
+                prev_all_completed = expense_df[
+                    (expense_df["Year"] == (selected_exp_year - 1)) & (expense_df["month_year"] < current_month_start)
+                ]
+                c_mo_n = max(curr_all_completed["month_year"].nunique(), 1)
+                p_mo_n = max(prev_all_completed["month_year"].nunique(), 1)
+
+                curr_cat_avg = (
+                    curr_all_completed.groupby("Category", as_index=False)["Amount"]
+                    .sum()
+                    .assign(Curr_Avg=lambda d: d["Amount"] / c_mo_n)[["Category", "Curr_Avg"]]
+                )
+                prev_cat_avg = (
+                    prev_all_completed.groupby("Category", as_index=False)["Amount"]
+                    .sum()
+                    .assign(Prev_Avg=lambda d: d["Amount"] / p_mo_n)[["Category", "Prev_Avg"]]
+                )
+                cat_yoy = pd.merge(curr_cat_avg, prev_cat_avg, on="Category", how="outer").fillna(0.0)
+                for _, r in cat_yoy.iterrows():
+                    cat_name = r["Category"]
+                    c_avg, p_avg = r["Curr_Avg"], r["Prev_Avg"]
+                    if p_avg > 0:
+                        pct = (c_avg - p_avg) / p_avg * 100
+                        yoy_lookup[cat_name] = (pct, f"{pct:+.0f}%", c_avg, p_avg)
+                    elif c_avg > 0:
+                        yoy_lookup[cat_name] = (100.0, "New", c_avg, 0.0)
+
+            def get_yoy_style(pct_val, label_str):
+                if label_str == "New":
+                    return "#FB7185", "rgba(244, 63, 94, 0.22)"
+                intensity = min(abs(pct_val) / 100.0, 1.0)
+                if pct_val > 0:
+                    alpha = 0.12 + 0.33 * intensity
+                    text_hex = "#FF4D6D" if intensity > 0.5 else "#FB7185"
+                    return text_hex, f"rgba(244, 63, 94, {alpha:.2f})"
+                elif pct_val < 0:
+                    alpha = 0.12 + 0.33 * intensity
+                    text_hex = "#1ED760" if intensity > 0.5 else "#4ADE80"
+                    return text_hex, f"rgba(29, 185, 84, {alpha:.2f})"
+                return "#A3A3A3", "rgba(163, 163, 163, 0.12)"
+
+            with st.container(border=True):
+                bar_colors = []
+                for i, c_row in cat_summary.iterrows():
+                    if sel_cat:
+                        bar_colors.append("#FB7185" if c_row["Category"] == sel_cat else "#2A2A2A")
+                    else:
+                        bar_colors.append("#FB7185" if i < 3 else "#333333")
+
+                cat_summary["Prev_Avg"] = [
+                    yoy_lookup.get(c_name, (0.0, "0%", 0.0, 0.0))[3]
+                    for c_name in cat_summary["Category"]
+                ]
+
+                fig_cat = go.Figure()
+                fig_cat.add_trace(
+                    go.Bar(
+                        x=cat_summary["Category"],
+                        y=cat_summary["Avg_Amount"],
+                        name=f"{selected_exp_year} Avg/Mo",
+                        marker_color=bar_colors,
+                        text=cat_summary["Avg_Amount"].apply(lambda v: f"S${v:,.0f}"),
+                        textposition="outside",
+                        cliponaxis=False,
+                        textfont=dict(color="#F5F5F5", size=10),
+                        customdata=cat_summary["Prev_Avg"],
+                        hovertemplate=(
+                            "%{x}<br>"
+                            f"{selected_exp_year} Avg/Mo: S$%{{y:,.0f}}<br>"
+                            f"{selected_exp_year - 1} Avg/Mo: S$%{{customdata:,.0f}}<extra></extra>"
+                        ),
+                    )
+                )
+
+                # Horizontal green benchmark line across each vertical bar for last year's monthly average
+                if prev_months_count > 0:
+                    shapes = []
+                    for idx, r in cat_summary.iterrows():
+                        p_val = r["Prev_Avg"]
+                        if p_val > 0:
+                            shapes.append(
+                                dict(
+                                    type="line",
+                                    xref="x",
+                                    yref="y",
+                                    x0=idx - 0.36,
+                                    x1=idx + 0.36,
+                                    y0=p_val,
+                                    y1=p_val,
+                                    line=dict(color="#4ADE80", width=3),
+                                )
+                            )
+                    fig_cat.update_layout(shapes=shapes)
+                    fig_cat.add_trace(
+                        go.Scatter(
+                            x=[None],
+                            y=[None],
+                            mode="lines",
+                            line=dict(color="#4ADE80", width=3),
+                            name=f"{selected_exp_year - 1} Monthly Avg",
+                        )
+                    )
+
+                fig_cat = style_fig(fig_cat, height=340)
+                max_bar_y = cat_summary["Avg_Amount"].max() if not cat_summary.empty else 100
+                max_prev_y = cat_summary["Prev_Avg"].max() if not cat_summary.empty else 0
+                max_cat_y = max(max_bar_y, max_prev_y, 100)
+
+                cat_title_scope = sel_mo if sel_mo else f"{selected_exp_year} • {cat_divisor} Mos"
+                fig_cat.update_layout(
+                    title=f"Monthly Avg Spend by Category ({cat_title_scope})",
+                    xaxis_title="",
+                    yaxis_title="Monthly Avg Spend (SGD)",
+                    showlegend=(prev_months_count > 0),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                    margin=dict(t=65, b=65, l=15, r=15),
+                    xaxis=dict(tickangle=-35, automargin=True, tickfont=dict(size=10)),
+                    yaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_y * 1.24]),
+                )
+
+                cat_event = st.plotly_chart(
+                    fig_cat,
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                    on_select="rerun",
+                    selection_mode="points",
+                    key="cat_exp_chart",
+                )
+                clicked_cats = (
+                    [pt["x"] for pt in cat_event.selection.points]
+                    if cat_event and cat_event.selection.points
+                    else []
+                )
+                new_cat = clicked_cats[0] if clicked_cats else None
+                if new_cat != st.session_state["exp_sel_cat"]:
+                    st.session_state["exp_sel_cat"] = new_cat
+                    st.rerun()
+
+                # YoY % Change Metrics Directly Below Vertical Bar Chart
+                if prev_months_count > 0 and yoy_lookup:
+                    st.markdown(
+                        f"<div style='color:#A3A3A3; font-size:0.88rem; font-weight:600; margin: 6px 0 10px 4px;'>"
+                        f"Monthly Avg Spend % Change vs. {selected_exp_year - 1}"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+                    pos_items = []
+                    neg_items = []
+                    for c_name, (pct_val, label_str, c_avg, p_avg) in yoy_lookup.items():
+                        if c_avg == 0 and p_avg == 0:
+                            continue
+                        item = (c_name, pct_val, label_str, c_avg, p_avg)
+                        if pct_val > 0 or label_str == "New":
+                            pos_items.append(item)
+                        elif pct_val < 0:
+                            neg_items.append(item)
+
+                    pos_items.sort(key=lambda x: (x[2] == "New", x[1]), reverse=True)
+                    neg_items.sort(key=lambda x: x[1], reverse=False)
+
+                    pos_col, neg_col = st.columns(2)
+
+                    with pos_col:
+                        st.markdown(
+                            "<div style='color:#FB7185; font-size:0.8rem; font-weight:700; margin-bottom:8px;'>"
+                            "▲ Higher Spend (Most → Least)"
+                            "</div>",
+                            unsafe_allow_html=True,
+                        )
+                        for c_name, pct_val, label_str, c_avg, p_avg in pos_items:
+                            txt_col, bg_col = get_yoy_style(pct_val, label_str)
+                            st.markdown(
+                                f"""
+                                <div title="{selected_exp_year}: S${c_avg:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
+                                    background-color: #121212;
+                                    border: 1px solid #2A2A2A;
+                                    border-radius: 8px;
+                                    padding: 8px 10px;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                ">
+                                    <div style="overflow: hidden; padding-right: 6px;">
+                                        <div style="color: #F5F5F5; font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            {c_name}
+                                        </div>
+                                        <div style="color: #A3A3A3; font-size: 0.72rem;">
+                                            S${c_avg:,.0f}/mo
+                                        </div>
+                                    </div>
+                                    <div style="
+                                        background-color: {bg_col};
+                                        color: {txt_col};
+                                        border-radius: 5px;
+                                        padding: 3px 8px;
+                                        font-size: 0.78rem;
+                                        font-weight: 700;
+                                        white-space: nowrap;
+                                    ">
+                                        ▲ {label_str}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+
+                    with neg_col:
+                        st.markdown(
+                            "<div style='color:#4ADE80; font-size:0.8rem; font-weight:700; margin-bottom:8px;'>"
+                            "▼ Lower Spend (Most → Least)"
+                            "</div>",
+                            unsafe_allow_html=True,
+                        )
+                        for c_name, pct_val, label_str, c_avg, p_avg in neg_items:
+                            txt_col, bg_col = get_yoy_style(pct_val, label_str)
+                            st.markdown(
+                                f"""
+                                <div title="{selected_exp_year}: S${c_avg:,.0f}/mo vs {selected_exp_year-1}: S${p_avg:,.0f}/mo" style="
+                                    background-color: #121212;
+                                    border: 1px solid #2A2A2A;
+                                    border-radius: 8px;
+                                    padding: 8px 10px;
+                                    margin-bottom: 8px;
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                ">
+                                    <div style="overflow: hidden; padding-right: 6px;">
+                                        <div style="color: #F5F5F5; font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            {c_name}
+                                        </div>
+                                        <div style="color: #A3A3A3; font-size: 0.72rem;">
+                                            S${c_avg:,.0f}/mo
+                                        </div>
+                                    </div>
+                                    <div style="
+                                        background-color: {bg_col};
+                                        color: {txt_col};
+                                        border-radius: 5px;
+                                        padding: 3px 8px;
+                                        font-size: 0.78rem;
+                                        font-weight: 700;
+                                        white-space: nowrap;
+                                    ">
+                                        ▼ {label_str}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+                else:
+                    st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
+
+
 
 
         # ==========================================
