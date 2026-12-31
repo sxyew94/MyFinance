@@ -324,41 +324,40 @@ if monthly_df.empty:
     st.stop()
 
 # ==========================================
-# Top Header ("XYFinance" + "Overview") & Inline Month Selector
+# Top Header ("Overview") & Inline Month Selector
 # ==========================================
 monthly_desc = monthly_df.sort_values("month_year", ascending=False).reset_index(drop=True)
-month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
 
-title_col, filter_col = st.columns([3, 1])
-with title_col:
-    st.markdown(
-        """
-        <div style="padding-top: 4px; padding-bottom: 12px;">
-            <div style="font-size: 1.55rem; font-weight: 700; font-style: italic; letter-spacing: -0.5px; margin-bottom: 14px;">
-                <span style="color: #F5F5F5;">XY</span><span style="color: #1DB954;">Finance</span>
-            </div>
-            <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
-                Overview
-            </div>
-            <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
-                Track and manage your personal wealth at a glance
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with filter_col:
-    st.markdown("<div style='height: 46px;'></div>", unsafe_allow_html=True)
-    selected_month_str = st.selectbox(
-        "Select Month",
-        options=month_options,
-        index=0,
-    )
+if active_page == "📊  Overview":
+    month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
 
-sel_idx = month_options.index(selected_month_str)
-curr_row = monthly_desc.iloc[sel_idx]
-curr_date = curr_row["month_year"]
-curr_year = curr_date.year
+    title_col, filter_col = st.columns([3, 1])
+    with title_col:
+        st.markdown(
+            """
+            <div style="padding-top: 4px; padding-bottom: 12px;">
+                <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
+                    Overview
+                </div>
+                <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
+                    Track and manage your personal wealth at a glance
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with filter_col:
+        selected_month_str = st.selectbox(
+            "Select Month",
+            options=month_options,
+            index=0,
+        )
+
+    sel_idx = month_options.index(selected_month_str)
+    curr_row = monthly_desc.iloc[sel_idx]
+    curr_date = curr_row["month_year"]
+    curr_year = curr_date.year
+
 
 # ==========================================
 # YTD Baseline Lookup (Dec of Previous Year, or Earliest Month of Current Year)
