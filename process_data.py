@@ -313,9 +313,9 @@ for file_path in csv_files:
 # Combine matching tables across all files
 combined_tables = {}
 for table_idx, df_list in tables_by_index.items():
-    combined_df = pd.concat(df_list, ignore_index=True)
-    combined_tables[f"Table_{table_idx + 1}"] = combined_df
-    print(f"Combined Table {table_idx + 1} shape: {combined_df.shape}")
+    table_df = pd.concat(df_list, ignore_index=True)
+    combined_tables[f"Table_{table_idx + 1}"] = table_df
+    print(f"Combined Table {table_idx + 1} shape: {table_df.shape}")
 
 print("\nAll PL files successfully combined!")
 
@@ -345,124 +345,6 @@ matching_files_moomoo = sorted(glob.glob("**/*History-Margin*", recursive=True))
 moomoo_df = pd.concat(
     [pd.read_csv(f) for f in matching_files_moomoo], ignore_index=True
 )
-# Ensure 'realized_p_l', 'unrealized_p_l', and 'pl' are numeric
-# These columns might contain string values (e.g., from ib_stock_summary_df) which prevents multiplication.
-numeric_cols_to_clean = ['realized_p_l', 'unrealized_p_l', 'pl']
-for col in numeric_cols_to_clean:
-    if col in combined_df.columns:
-        combined_df[col] = combined_df[col].astype(str).str.replace(r'[$,]', '', regex=True)
-        combined_df[col] = pd.to_numeric(combined_df[col], errors='coerce').fillna(0)
-
-# Fetch live currency rates against SGD
-usd_sgd = yf.Ticker("USDSGD=X").history(period="1d")['Close'].iloc[-1]
-hkd_sgd = yf.Ticker("HKDSGD=X").history(period="1d")['Close'].iloc[-1]
-
-# 2. Define conditions based on the market column
-conditions = [
-    combined_df['markets'].str.upper().str.contains('US|USD', na=False),
-    combined_df['markets'].str.upper().str.contains('HK|HKD', na=False),
-    combined_df['markets'].str.upper().str.contains('SG|SGD', na=False)
-]
-
-choices = [
-    usd_sgd,
-    hkd_sgd,
-    1.0
-]
-
-# 3. Create the FX rate column and calculate SGD value
-combined_df['fx_rate'] = np.select(conditions, choices, default=1.0)
-combined_df['realized_p_l'] = combined_df['realized_p_l'] * combined_df['fx_rate']
-combined_df['unrealized_p_l'] = combined_df['unrealized_p_l'] * combined_df['fx_rate']
-combined_df['pl'] = combined_df['pl'] * combined_df['fx_rate']
-combined_df['stock'] = combined_df['stock'].str.strip().str.upper()
-
-# Sector mapping lookup
-SECTOR_LOOKUP = {
-    # Main Tech Sector Names
-    'Information Technology': 'Tech',
-    'Technology': 'Tech',                           # Common alternative API naming
-    'Semiconductors': 'Tech',                        # Sometimes returned as sector/industry
-    'Software': 'Tech',
-
-    # Communication
-    'Communication Services': 'Communication',
-    'Telecommunications': 'Communication',           # Older/alternative provider label
-    'Media & Entertainment': 'Communication',
-
-    # Consumer
-    'Consumer Cyclical': 'Consumer',
-    'Consumer Defensive': 'Consumer',
-    'Consumer Discretionary': 'Consumer',           # Official GICS name for Cyclical
-    'Consumer Staples': 'Consumer',                 # Official GICS name for Defensive
-
-    # Financials
-    'Financial Services': 'Financial',
-    'Financials': 'Financial',
-    'Banking': 'Financial',
-
-    # Commodities & Energy
-    'Basic Materials': 'Commodity',
-    'Materials': 'Commodity',                        # Shortened GICS name
-    'Energy': 'Commodity',
-    'Utilities': 'Commodity'                        # Often grouped with hard assets/commodities
-}
-
-def get_stock_category(ticker):
-    try:
-        # Handle Gold/Commodity ETFs directly by symbol pattern
-        if ticker in ['IAU', 'GLD', 'SLV', 'USO']:
-            return 'Commodity'
-
-        info = yf.Ticker(ticker).info
-        sector = info.get('sector', '')
-        quote_type = info.get('quoteType', '')
-
-        # Crypto check
-        if quote_type == 'CRYPTOCURRENCY' or 'Crypto' in sector or str(ticker).endswith('-USD'):
-            return 'Crypto'
-
-        # Return mapped sector or default to 'Other'
-        return SECTOR_LOOKUP.get(sector, 'Other')
-
-    except Exception:
-        return 'Other'
-
-# 1. Extract only unique tickers (dropna removes null values if any exist)
-unique_stocks = combined_df['stock'].dropna().drop_duplicates().tolist()
-
-# 2. Fetch categories ONLY for unique tickers (Fast: runs yfinance once per unique ticker)
-stock_type_mapping = {ticker: get_stock_category(ticker) for ticker in unique_stocks}
-
-# 3. Map back to the full DataFrame instantly
-combined_df['stock_type'] = combined_df['stock'].map(stock_type_mapping).fillna('Other')
-# 1. Create a formatted DataFrame aligned with combined_df structure
-crypto_formatted = pd.DataFrame(index=crypto_pl_df.index)
-
-# 2. Map existing crypto columns to combined_df schema
-# 'Brokers' maps to 'Brokers', 'security_type', and 'stock_type'
-crypto_formatted['Brokers'] = crypto_pl_df['Brokers']
-crypto_formatted['security_type'] = crypto_pl_df['Brokers']
-crypto_formatted['stock_type'] = crypto_pl_df['Brokers']
-crypto_formatted['stock'] = crypto_pl_df['Brokers']
-
-# 'P_L' maps to 'pl'
-crypto_formatted['pl'] = crypto_pl_df['P_L']
-
-# 3. Fill remaining combined_df columns with NaN
-for col in combined_df.columns:
-    if col not in crypto_formatted.columns:
-        crypto_formatted[col] = np.nan
-
-# Reorder columns to match combined_df exactly
-crypto_formatted = crypto_formatted[combined_df.columns]
-
-# 4. Concatenate into combined_df
-combined_df = pd.concat([combined_df, crypto_formatted], ignore_index=True)
-
-combined_df['option_type'] = combined_df['option_type'].map({'PUT': 'P', 'CALL': 'C'})
-combined_df = combined_df.drop(columns=['fx_rate', 'total', 'order_amount'])
-
 # ==========================================
 # 3. Merge Files
 # ==========================================
