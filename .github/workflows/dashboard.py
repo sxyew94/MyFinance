@@ -984,38 +984,6 @@ elif active_page == "💸  Expense":
         # Match exact [1.15, 2.35] column width ratio of Row 1
         r2_left, r2_right = st.columns([1.15, 2.35])
 
-        with r2_left:
-            pie_scope = sel_mo if sel_mo else str(selected_exp_year)
-            fig_seg = px.pie(
-                seg_summary[seg_summary["Amount"] > 0],
-                names="Segment",
-                values="Amount",
-                hole=0.52,
-                title=f"Needs vs. Wants × Fix vs. Variable ({pie_scope})",
-                color="Segment",
-                color_discrete_map=seg_color_map,
-            )
-            fig_seg.update_traces(
-                textinfo="none",
-                marker=dict(line=dict(color="#181818", width=2)),
-                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
-            )
-            fig_seg = style_fig(fig_seg, height=270)
-            fig_seg.update_layout(
-                showlegend=False,
-                margin=dict(t=55, b=15, l=20, r=20),
-                annotations=[
-                    dict(
-                        text=f"<b>S${total_view_spend:,.0f}</b><br><span style='font-size:11px;color:#A3A3A3;'>Total</span>",
-                        x=0.5,
-                        y=0.5,
-                        font=dict(size=15, color="#F5F5F5"),
-                        showarrow=False,
-                    )
-                ],
-            )
-            st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
-
             # Breakdown Notes Directly Below Pie Chart in Same Column
             for _, row in seg_summary.iterrows():
                 seg_label = row["Segment"]
