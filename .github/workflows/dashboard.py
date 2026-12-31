@@ -735,7 +735,7 @@ elif active_page == "💸  Expense":
                         hovertemplate="%{x} Budget Limit: S$%{y:,.0f}<extra></extra>",
                     )
                 )
-            fig_mo_exp = style_fig(fig_mo_exp, height=610)
+            fig_mo_exp = style_fig(fig_mo_exp, height=650)
             max_mo_y = max(
                 yr_monthly_df["Plot_Expense"].max(),
                 0 if sel_cat else yr_monthly_df["Budget_Limit"].max(),
