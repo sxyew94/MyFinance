@@ -323,11 +323,6 @@ if monthly_df.empty:
     st.warning("No completed historical month data found.")
     st.stop()
 
-# ==========================================
-# Top Header ("Overview") & Inline Month Selector
-# ==========================================
-monthly_desc = monthly_df.sort_values("month_year", ascending=False).reset_index(drop=True)
-
 if active_page == "📊  Overview":
     month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
 
@@ -358,236 +353,233 @@ if active_page == "📊  Overview":
     curr_date = curr_row["month_year"]
     curr_year = curr_date.year
 
-
-# ==========================================
-# YTD Baseline Lookup (Dec of Previous Year, or Earliest Month of Current Year)
-# ==========================================
-prev_year_dec = monthly_df[
-    (monthly_df["month_year"].dt.year == curr_year - 1)
-    & (monthly_df["month_year"].dt.month == 12)
-]
-same_year_rows = monthly_df[
-    (monthly_df["month_year"].dt.year == curr_year)
-    & (monthly_df["month_year"] <= curr_date)
-]
-
-if not prev_year_dec.empty:
-    ytd_base_row = prev_year_dec.iloc[-1]
-elif not same_year_rows.empty:
-    ytd_base_row = same_year_rows.iloc[0]
-else:
-    ytd_base_row = curr_row
-
-ytd_base_label = ytd_base_row["month_year"].strftime("%b %Y")
-
-def fmt_ytd_delta(curr_v, base_v):
-    diff = curr_v - base_v
-    pct = (diff / base_v * 100) if base_v != 0 else 0.0
-    if diff >= 0:
-        return f"S${diff:,.0f} (+{pct:.1f}% YTD vs {ytd_base_label})"
-    return f"-S${abs(diff):,.0f} ({pct:.1f}% YTD vs {ytd_base_label})"
-
-# ==========================================
-# Top KPIs: Crisp Off-White Hero Figure + 3 Elevated Cards (#181818)
-# ==========================================
-assets_val = curr_row["Total_Assets"]
-base_assets = ytd_base_row["Total_Assets"]
-assets_diff = assets_val - base_assets
-assets_pct = (assets_diff / base_assets * 100) if base_assets != 0 else 0.0
-
-if assets_diff >= 0:
-    ytd_color = "#4ADE80"
-    ytd_bg = "rgba(29, 185, 84, 0.14)"
-    ytd_arrow = "▲"
-    ytd_text = f"+S${assets_diff:,.0f} (+{assets_pct:.1f}% YTD vs {ytd_base_label})"
-else:
-    ytd_color = "#FB7185"
-    ytd_bg = "rgba(244, 63, 94, 0.14)"
-    ytd_arrow = "▼"
-    ytd_text = f"-S${abs(assets_diff):,.0f} ({assets_pct:.1f}% YTD vs {ytd_base_label})"
-
-inv_val = curr_row["ending_total_assets"]
-base_inv = ytd_base_row["ending_total_assets"]
-
-cpf_val = curr_row["CPF"]
-base_cpf = ytd_base_row["CPF"]
-
-sav_val = curr_row["saving"]
-base_sav = ytd_base_row["saving"]
-
-k1, k2, k3, k4 = st.columns([1.35, 1, 1, 1])
-
-with k1:
-    st.markdown(
-        f"""
-        <div style="padding: 8px 4px;">
-            <div style="color: #A3A3A3; font-size: 1.05rem; font-weight: 500; margin-bottom: 6px;">
-                Assets ({selected_month_str})
-            </div>
-            <div style="color: #1DB954; font-size: 4.0rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
-                S${assets_val:,.0f}
-            </div>
-            <div style="
-                display: inline-block;
-                background-color: {ytd_bg};
-                color: {ytd_color};
-                border-radius: 6px;
-                padding: 5px 12px;
-                font-size: 0.9rem;
-                font-weight: 600;
-            ">
-                {ytd_arrow} {ytd_text}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-with k2:
-    st.metric(f"Investments ({selected_month_str})", f"S${inv_val:,.0f}", fmt_ytd_delta(inv_val, base_inv))
-
-with k3:
-    st.metric(f"CPF ({selected_month_str})", f"S${cpf_val:,.0f}", fmt_ytd_delta(cpf_val, base_cpf))
-
-with k4:
-    st.metric(f"Savings ({selected_month_str})", f"S${sav_val:,.0f}", fmt_ytd_delta(sav_val, base_sav))
-
-
-# ==========================================
-# Main Overview Pie Chart: Cash, CPF, Equities, Crypto
-# ==========================================
-# ==========================================
-# Main Overview Pie Chart: Cash, CPF, Equities, Crypto (Supports Negative Cash/Margin)
-# ==========================================
-# ==========================================
-# Main Overview Row: Total Assets Distribution (Left) + Asset & Margin Pie (Right)
-# ==========================================
-ov_left, ov_right = st.columns([1.55, 1.0])
-
-with ov_left:
-    assets_melted = monthly_df.melt(
-        id_vars=["month_year"],
-        value_vars=["ending_total_assets", "CPF", "saving"],
-        var_name="Category",
-        value_name="Amount_SGD",
-    )
-    assets_melted["Category"] = assets_melted["Category"].replace({
-        "ending_total_assets": "Investment",
-        "CPF": "CPF",
-        "saving": "Savings",
-    })
-    fig_assets = px.area(
-        assets_melted,
-        x="month_year",
-        y="Amount_SGD",
-        color="Category",
-        title="Total Assets Distribution Over Time (SGD)",
-        labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)"},
-        color_discrete_map={
-            "Investment": "#1DB954",
-            "CPF": "#4ADE80",
-            "Savings": "#F59E0B",
-        },
-    )
-    fig_assets.update_traces(hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>")
-
-    ye_df = monthly_df[
-        (monthly_df["month_year"].dt.month == 12)
-        | (monthly_df["month_year"] == monthly_df["month_year"].max())
-    ].copy()
-    ye_df["Year_End_Total"] = ye_df["ending_total_assets"] + ye_df["CPF"] + ye_df["saving"]
-
-    fig_assets.add_trace(
-        go.Scatter(
-            x=ye_df["month_year"],
-            y=ye_df["Year_End_Total"],
-            mode="markers+text",
-            text=ye_df["Year_End_Total"].apply(lambda v: f"S${v:,.0f}"),
-            textposition="top left",
-            cliponaxis=False,
-            textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
-            marker=dict(color="#F5F5F5", size=6),
-            showlegend=False,
-            hovertemplate="Year-End Total: S$%{y:,.0f}<extra></extra>",
-        )
-    )
-
-    fig_assets = style_fig(fig_assets, height=360)
-    max_y = (monthly_df["ending_total_assets"] + monthly_df["CPF"] + monthly_df["saving"]).max()
-    fig_assets.update_layout(margin=dict(t=60, b=30, l=15, r=30))
-    fig_assets.update_yaxes(tickprefix="S$", tickformat=",.0f", range=[0, max_y * 1.18])
-    st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
-
-with ov_right:
-    inv_mo = inv_summary_df[inv_summary_df["month_year"] == curr_date].copy()
-    inv_mo["Brokers_Clean"] = inv_mo["Brokers"].astype(str).str.strip().str.lower()
-
-    non_crypto = inv_mo[inv_mo["Brokers_Clean"] != "crypto"]
-    equities_raw = (non_crypto["ending_total_assets"] - non_crypto["ending_cash_balance"]).sum()
-
-    crypto_rows = inv_mo[inv_mo["Brokers_Clean"] == "crypto"]
-    crypto_raw = (crypto_rows["ending_total_assets"] - crypto_rows["ending_cash_balance"]).sum()
-
-    cash_raw = curr_row["ending_cash_balance"] + curr_row["saving"]
-    cpf_raw = curr_row["CPF"]
-
-    raw_items = [
-        ("Cash", cash_raw, "#F59E0B"),
-        ("CPF", cpf_raw, "#4ADE80"),
-        ("Equities", equities_raw, "#1DB954"),
-        ("Crypto", crypto_raw, "#38BDF8"),
+    # ==========================================
+    # YTD Baseline Lookup (Dec of Previous Year, or Earliest Month of Current Year)
+    # ==========================================
+    prev_year_dec = monthly_df[
+        (monthly_df["month_year"].dt.year == curr_year - 1)
+        & (monthly_df["month_year"].dt.month == 12)
+    ]
+    same_year_rows = monthly_df[
+        (monthly_df["month_year"].dt.year == curr_year)
+        & (monthly_df["month_year"] <= curr_date)
     ]
 
-    pie_rows = []
-    for name, val, default_col in raw_items:
-        if val == 0:
-            continue
-        if val < 0:
-            label_name = f"{name} (Margin)" if name == "Cash" else f"{name} (Negative)"
-            signed_str = f"-S${abs(val):,.0f}"
-            slice_col = "#FB7185"
-        else:
-            label_name = name
-            signed_str = f"S${val:,.0f}"
-            slice_col = default_col
+    if not prev_year_dec.empty:
+        ytd_base_row = prev_year_dec.iloc[-1]
+    elif not same_year_rows.empty:
+        ytd_base_row = same_year_rows.iloc[0]
+    else:
+        ytd_base_row = curr_row
 
-        pie_rows.append({
-            "Label": label_name,
-            "Abs_Amount": abs(val),
-            "Signed_Str": signed_str,
-            "Color": slice_col,
+    ytd_base_label = ytd_base_row["month_year"].strftime("%b %Y")
+
+    def fmt_ytd_delta(curr_v, base_v):
+        diff = curr_v - base_v
+        pct = (diff / base_v * 100) if base_v != 0 else 0.0
+        if diff >= 0:
+            return f"S${diff:,.0f} (+{pct:.1f}% YTD vs {ytd_base_label})"
+        return f"-S${abs(diff):,.0f} ({pct:.1f}% YTD vs {ytd_base_label})"
+
+    # ==========================================
+    # Top KPIs: Hero Figure + 3 Elevated Cards (#181818)
+    # ==========================================
+    assets_val = curr_row["Total_Assets"]
+    base_assets = ytd_base_row["Total_Assets"]
+    assets_diff = assets_val - base_assets
+    assets_pct = (assets_diff / base_assets * 100) if base_assets != 0 else 0.0
+
+    if assets_diff >= 0:
+        ytd_color = "#4ADE80"
+        ytd_bg = "rgba(29, 185, 84, 0.14)"
+        ytd_arrow = "▲"
+        ytd_text = f"+S${assets_diff:,.0f} (+{assets_pct:.1f}% YTD vs {ytd_base_label})"
+    else:
+        ytd_color = "#FB7185"
+        ytd_bg = "rgba(244, 63, 94, 0.14)"
+        ytd_arrow = "▼"
+        ytd_text = f"-S${abs(assets_diff):,.0f} ({assets_pct:.1f}% YTD vs {ytd_base_label})"
+
+    inv_val = curr_row["ending_total_assets"]
+    base_inv = ytd_base_row["ending_total_assets"]
+
+    cpf_val = curr_row["CPF"]
+    base_cpf = ytd_base_row["CPF"]
+
+    sav_val = curr_row["saving"]
+    base_sav = ytd_base_row["saving"]
+
+    k1, k2, k3, k4 = st.columns([1.35, 1, 1, 1])
+
+    with k1:
+        st.markdown(
+            f"""
+            <div style="padding: 8px 4px;">
+                <div style="color: #A3A3A3; font-size: 1.05rem; font-weight: 500; margin-bottom: 6px;">
+                    Assets ({selected_month_str})
+                </div>
+                <div style="color: #1DB954; font-size: 4.0rem; font-weight: 800; line-height: 1.1; margin-bottom: 12px;">
+                    S${assets_val:,.0f}
+                </div>
+                <div style="
+                    display: inline-block;
+                    background-color: {ytd_bg};
+                    color: {ytd_color};
+                    border-radius: 6px;
+                    padding: 5px 12px;
+                    font-size: 0.9rem;
+                    font-weight: 600;
+                ">
+                    {ytd_arrow} {ytd_text}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with k2:
+        st.metric(f"Investments ({selected_month_str})", f"S${inv_val:,.0f}", fmt_ytd_delta(inv_val, base_inv))
+
+    with k3:
+        st.metric(f"CPF ({selected_month_str})", f"S${cpf_val:,.0f}", fmt_ytd_delta(cpf_val, base_cpf))
+
+    with k4:
+        st.metric(f"Savings ({selected_month_str})", f"S${sav_val:,.0f}", fmt_ytd_delta(sav_val, base_sav))
+
+    st.write("")
+
+    # ==========================================
+    # Main Overview Row: Total Assets Distribution (Left) + Asset & Margin Pie (Right)
+    # ==========================================
+    ov_left, ov_right = st.columns([1.55, 1.0])
+
+    with ov_left:
+        assets_melted = monthly_df.melt(
+            id_vars=["month_year"],
+            value_vars=["ending_total_assets", "CPF", "saving"],
+            var_name="Category",
+            value_name="Amount_SGD",
+        )
+        assets_melted["Category"] = assets_melted["Category"].replace({
+            "ending_total_assets": "Investment",
+            "CPF": "CPF",
+            "saving": "Savings",
         })
+        fig_assets = px.area(
+            assets_melted,
+            x="month_year",
+            y="Amount_SGD",
+            color="Category",
+            title="Total Assets Distribution Over Time (SGD)",
+            labels={"month_year": "Month", "Amount_SGD": "Amount (SGD)", "Category": ""},
+            color_discrete_map={
+                "Investment": "#1DB954",
+                "CPF": "#4ADE80",
+                "Savings": "#F59E0B",
+            },
+        )
+        fig_assets.update_traces(hovertemplate="%{fullData.name}: S$%{y:,.0f}<extra></extra>")
 
-    asset_mix_df = pd.DataFrame(pie_rows)
+        ye_df = monthly_df[
+            (monthly_df["month_year"].dt.month == 12)
+            | (monthly_df["month_year"] == monthly_df["month_year"].max())
+        ].copy()
+        ye_df["Year_End_Total"] = ye_df["ending_total_assets"] + ye_df["CPF"] + ye_df["saving"]
 
-    if not asset_mix_df.empty:
-        fig_asset_pie = go.Figure(
-            go.Pie(
-                labels=asset_mix_df["Label"],
-                values=asset_mix_df["Abs_Amount"],
-                hole=0.52,
-                marker=dict(
-                    colors=asset_mix_df["Color"],
-                    line=dict(color="#181818", width=2),
-                ),
-                customdata=asset_mix_df["Signed_Str"],
-                texttemplate="%{label}<br>%{customdata} (%{percent})",
-                textposition="outside",
-                textfont=dict(color="#F5F5F5", size=11),
-                outsidetextfont=dict(color="#F5F5F5", size=11),
-                hovertemplate="%{label}: %{customdata}<extra></extra>",
+        fig_assets.add_trace(
+            go.Scatter(
+                x=ye_df["month_year"],
+                y=ye_df["Year_End_Total"],
+                mode="markers+text",
+                text=ye_df["Year_End_Total"].apply(lambda v: f"S${v:,.0f}"),
+                textposition="top left",
+                cliponaxis=False,
+                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                marker=dict(color="#F5F5F5", size=6),
+                showlegend=False,
+                hovertemplate="Year-End Total: S$%{y:,.0f}<extra></extra>",
             )
         )
-    fig_asset_pie = style_fig(fig_asset_pie, height=360)
-    fig_asset_pie.update_layout(
-        title=f"Asset & Margin Breakdown ({selected_month_str})",
-        showlegend=False,
-        margin=dict(t=60, b=40, l=45, r=45),
-    )
-    st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
+        fig_assets = style_fig(fig_assets, height=360)
+        max_y = (monthly_df["ending_total_assets"] + monthly_df["CPF"] + monthly_df["saving"]).max()
+        fig_assets.update_layout(legend_title_text="", margin=dict(t=60, b=30, l=15, r=30))
+        fig_assets.update_yaxes(tickprefix="S$", tickformat=",.0f", range=[0, max_y * 1.18])
+        st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
 
-st.divider()
+    with ov_right:
+        inv_mo = inv_summary_df[inv_summary_df["month_year"] == curr_date].copy()
+        inv_mo["Brokers_Clean"] = inv_mo["Brokers"].astype(str).str.strip().str.lower()
+
+        non_crypto = inv_mo[inv_mo["Brokers_Clean"] != "crypto"]
+        equities_raw = (non_crypto["ending_total_assets"] - non_crypto["ending_cash_balance"]).sum()
+
+        crypto_rows = inv_mo[inv_mo["Brokers_Clean"] == "crypto"]
+        crypto_raw = (crypto_rows["ending_total_assets"] - crypto_rows["ending_cash_balance"]).sum()
+
+        cash_raw = curr_row["ending_cash_balance"] + curr_row["saving"]
+        cpf_raw = curr_row["CPF"]
+
+        raw_items = [
+            ("Cash", cash_raw, "#F59E0B"),
+            ("CPF", cpf_raw, "#4ADE80"),
+            ("Equities", equities_raw, "#1DB954"),
+            ("Crypto", crypto_raw, "#38BDF8"),
+        ]
+
+        pie_rows = []
+        for name, val, default_col in raw_items:
+            if val == 0:
+                continue
+            if val < 0:
+                label_name = f"{name} (Margin)" if name == "Cash" else f"{name} (Negative)"
+                signed_str = f"-S${abs(val):,.0f}"
+                slice_col = "#FB7185"
+            else:
+                label_name = name
+                signed_str = f"S${val:,.0f}"
+                slice_col = default_col
+
+            pie_rows.append({
+                "Label": label_name,
+                "Abs_Amount": abs(val),
+                "Signed_Str": signed_str,
+                "Color": slice_col,
+            })
+
+        asset_mix_df = pd.DataFrame(pie_rows)
+
+        if not asset_mix_df.empty:
+            fig_asset_pie = go.Figure(
+                go.Pie(
+                    labels=asset_mix_df["Label"],
+                    values=asset_mix_df["Abs_Amount"],
+                    hole=0.52,
+                    marker=dict(
+                        colors=asset_mix_df["Color"],
+                        line=dict(color="#181818", width=2),
+                    ),
+                    customdata=asset_mix_df["Signed_Str"],
+                    texttemplate="%{label}<br>(%{percent})",
+                    textposition="outside",
+                    textfont=dict(color="#F5F5F5", size=11),
+                    outsidetextfont=dict(color="#F5F5F5", size=11),
+                    hovertemplate="%{label}: %{customdata} (%{percent})<extra></extra>",
+                )
+            )
+            fig_asset_pie = style_fig(fig_asset_pie, height=360)
+            fig_asset_pie.update_layout(
+                title=dict(
+                    text=f"Asset & Margin Breakdown ({selected_month_str})",
+                    font=dict(color="#F5F5F5", size=16),
+                    x=0.02,
+                    y=0.95,
+                ),
+                showlegend=False,
+                margin=dict(t=65, b=40, l=45, r=45),
+            )
+            st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
+
 
 
 elif active_page == "💸  Expense":
