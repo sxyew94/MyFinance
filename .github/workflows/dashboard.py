@@ -1570,92 +1570,24 @@ elif active_page == "📈  Investment":
             st.info("No non-zero stock P&L records found for the selected broker.")
 
     # ==========================================
-    # Cumulative Return Comparison: Portfolio vs. S&P 500 & Nasdaq
+    # Cumulative Return Comparison: Portfolio vs. S&P 500
     # ==========================================
-    required_cols = {"month_year", "Deposit_SGD", "Withdraw_SGD", "ending_total_assets", "previous_month_assets"}
-    if not monthly_df.empty and required_cols.issubset(monthly_df.columns):
+    if not monthly_df.empty and {"month_year", "Cumulative_R_total", "SP500 Cumulative R"}.issubset(monthly_df.columns):
         st.markdown(
             "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
-            "Cumulative Return (%): Portfolio P&L vs. S&P 500 & Nasdaq"
+            "Cumulative Return (%): My Portfolio vs. S&P 500"
             "</div>",
             unsafe_allow_html=True,
         )
 
         perf_df = monthly_df.copy()
         perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
-        for col in ["Deposit_SGD", "Withdraw_SGD", "ending_total_assets", "previous_month_assets", "P_L"]:
-            if col in perf_df.columns:
-                perf_df[col] = pd.to_numeric(perf_df[col], errors="coerce").fillna(0.0)
-
         perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
 
-        # 1. Fix Month-1 distortion when previous_month_assets == 0
-        net_flow = perf_df["Deposit_SGD"] - perf_df["Withdraw_SGD"]
-        monthly_pl = (
-            perf_df["P_L"]
-            if "P_L" in perf_df.columns
-            else (perf_df["ending_total_assets"] - perf_df["previous_month_assets"] - net_flow)
-        )
+        # Convert decimal returns into percentages
+        perf_df["Portfolio_Cum_Ret"] = pd.to_numeric(perf_df["Cumulative_R_total"], errors="coerce") * 100
+        perf_df["SP500_Cum_Ret"] = pd.to_numeric(perf_df["SP500 Cumulative R"], errors="coerce") * 100
 
-        # When previous_month_assets is 0 (first deposit month), use full net_flow as capital base
-        capital_base = perf_df.apply(
-            lambda r: (r["Deposit_SGD"] - r["Withdraw_SGD"])
-            if r["previous_month_assets"] == 0
-            else (r["previous_month_assets"] + 0.5 * (r["Deposit_SGD"] - r["Withdraw_SGD"])),
-            axis=1,
-        )
-
-        perf_df["monthly_ret"] = (monthly_pl / capital_base.replace(0, pd.NA)).fillna(0.0)
-        perf_df["Portfolio_Cum_Ret"] = ((1 + perf_df["monthly_ret"]).cumprod() - 1) * 100
-
-        # 2. Fetch S&P 500 (^GSPC) & Nasdaq (^IXIC) directly from Yahoo Chart API
-        @st.cache_data(ttl=86400)
-        def load_benchmarks(start_str, end_str):
-            import json
-            import urllib.request
-
-            p1 = int(pd.Timestamp(start_str).timestamp())
-            p2 = int(pd.Timestamp(end_str).timestamp())
-            result = {}
-
-            for ticker in ["^GSPC", "^IXIC"]:
-                encoded = ticker.replace("^", "%5E")
-                url = (
-                    f"https://yahoo.com{encoded}"
-                    f"?period1={p1}&period2={p2}&interval=1mo"
-                )
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                try:
-                    with urllib.request.urlopen(req, timeout=10) as resp:
-                        payload = json.loads(resp.read().decode("utf-8"))
-                    chart = payload["chart"]["result"][0]
-                    dates = pd.to_datetime(chart["timestamp"], unit="s").to_period("M").to_timestamp()
-                    closes = chart["indicators"]["quote"][0]["close"]
-                    s = pd.Series(closes, index=dates).dropna().groupby(level=0).last()
-                    result[ticker] = s
-                except Exception:
-                    result[ticker] = pd.Series(dtype=float)
-
-            return pd.DataFrame(result)
-
-        start_date = (perf_df["month_year"].min() - pd.DateOffset(months=2)).strftime("%Y-%m-%d")
-        end_date = (perf_df["month_year"].max() + pd.DateOffset(months=2)).strftime("%Y-%m-%d")
-
-        bench_raw = load_benchmarks(start_date, end_date)
-        bench = bench_raw.reindex(perf_df["month_year"]).ffill().bfill()
-
-        # Normalize both indices to start at 0% on your first month
-        if "^GSPC" in bench.columns and not bench["^GSPC"].isna().all():
-            perf_df["SP500_Cum_Ret"] = (bench["^GSPC"] / bench["^GSPC"].iloc[0] - 1) * 100
-        else:
-            perf_df["SP500_Cum_Ret"] = None
-
-        if "^IXIC" in bench.columns and not bench["^IXIC"].isna().all():
-            perf_df["Nasdaq_Cum_Ret"] = (bench["^IXIC"] / bench["^IXIC"].iloc[0] - 1) * 100
-        else:
-            perf_df["Nasdaq_Cum_Ret"] = None
-
-        # 3. Plot Comparison Line Chart
         fig_bench = go.Figure()
 
         fig_bench.add_trace(
@@ -1663,39 +1595,24 @@ elif active_page == "📈  Investment":
                 x=perf_df["month_year"],
                 y=perf_df["Portfolio_Cum_Ret"],
                 mode="lines+markers",
-                name="My Portfolio (TWR %)",
+                name="My Portfolio (%)",
                 line=dict(color="#1DB954", width=3),
                 hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
             )
         )
 
-        if perf_df["SP500_Cum_Ret"].notna().any():
-            fig_bench.add_trace(
-                go.Scatter(
-                    x=perf_df["month_year"],
-                    y=perf_df["SP500_Cum_Ret"],
-                    mode="lines",
-                    name="S&P 500 (%)",
-                    line=dict(color="#60A5FA", width=2, dash="dot"),
-                    hovertemplate="%{y:+.2f}%<extra>S&P 500</extra>",
-                )
+        fig_bench.add_trace(
+            go.Scatter(
+                x=perf_df["month_year"],
+                y=perf_df["SP500_Cum_Ret"],
+                mode="lines",
+                name="S&P 500 (%)",
+                line=dict(color="#60A5FA", width=2.5, dash="dot"),
+                hovertemplate="%{y:+.2f}%<extra>S&P 500</extra>",
             )
+        )
 
-        if perf_df["Nasdaq_Cum_Ret"].notna().any():
-            fig_bench.add_trace(
-                go.Scatter(
-                    x=perf_df["month_year"],
-                    y=perf_df["Nasdaq_Cum_Ret"],
-                    mode="lines",
-                    name="Nasdaq Composite (%)",
-                    line=dict(color="#F59E0B", width=2, dash="dash"),
-                    hovertemplate="%{y:+.2f}%<extra>Nasdaq</extra>",
-                )
-            )
-
-        # Zero baseline reference line
         fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)")
-
         fig_bench = style_fig(fig_bench, height=400)
         fig_bench.update_layout(
             yaxis_title="Cumulative Return (%)",
@@ -1705,5 +1622,4 @@ elif active_page == "📈  Investment":
         )
 
         st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
-
 
