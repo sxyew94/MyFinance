@@ -1611,14 +1611,11 @@ elif active_page == "📈  Investment":
                 open_df["Position"] = open_df.apply(format_contract, axis=1)
 
                 tot_unrealized = open_df["unrealized_p_l"].sum()
-                kpi1, kpi2 = st.columns(2)
-                kpi1.metric("Active Positions", f"{len(open_df)}")
-                kpi2.metric(
+                st.metric(
                     "Total Unrealized P&L",
                     f"{'+' if tot_unrealized >= 0 else '-'}${abs(tot_unrealized):,.2f}",
                 )
 
-                # Sector and Type removed for a clean, compact side-by-side table
                 display_cols = [
                     c for c in [
                         "Brokers",
@@ -1664,7 +1661,7 @@ elif active_page == "📈  Investment":
                     .map(color_pl, subset=["Unrealized P&L"])
                 )
 
-                st.dataframe(styled_open, height=345, use_container_width=True, hide_index=True)
+                st.dataframe(styled_open, height=355, use_container_width=True, hide_index=True)
             else:
                 st.info("No open positions with non-zero unrealized P&L found.")
 
