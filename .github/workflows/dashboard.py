@@ -1442,7 +1442,7 @@ elif active_page == "📈  Investment":
                 )
 
         st.write("")
-            # ==========================================
+    # ==========================================
     # Stock P&L Treemap by Ticker (Green = Profit, Red = Loss)
     # ==========================================
     if not brokers_df.empty and {"stock", "pl"}.issubset(brokers_df.columns):
@@ -1483,17 +1483,25 @@ elif active_page == "📈  Investment":
         stock_pl_df = stock_pl_df[stock_pl_df["pl"] != 0].copy()
 
         if not stock_pl_df.empty:
+            def fmt_pl(v):
+                return f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
+
+            # Compute total P&L per sector and format header label
+            sector_totals = stock_pl_df.groupby("stock_type")["pl"].transform("sum")
+            stock_pl_df["Sector_Label"] = [
+                f"{sec} ({fmt_pl(tot)})"
+                for sec, tot in zip(stock_pl_df["stock_type"], sector_totals)
+            ]
+
             stock_pl_df["Abs_PL"] = stock_pl_df["pl"].abs()
-            stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(
-                lambda v: f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
-            )
+            stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(fmt_pl)
             stock_pl_df["Status"] = stock_pl_df["pl"].apply(lambda v: "Profit" if v > 0 else "Loss")
 
             max_abs = stock_pl_df["Abs_PL"].max()
 
             fig_treemap = px.treemap(
                 stock_pl_df,
-                path=[px.Constant("All Stocks"), "stock_type", "stock"],
+                path=["Sector_Label", "stock"],
                 values="Abs_PL",
                 color="pl",
                 color_continuous_scale=[
@@ -1504,7 +1512,7 @@ elif active_page == "📈  Investment":
                     [1.0, "#1DB954"],   # Vibrant Green (Largest Profit)
                 ],
                 range_color=[-max_abs, max_abs],
-                custom_data=["PL_Label", "Status", "stock_type"],
+                custom_data=["PL_Label", "Status", "Sector_Label"],
             )
 
             fig_treemap.update_traces(
@@ -1513,19 +1521,18 @@ elif active_page == "📈  Investment":
                 textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
                 marker=dict(line=dict(color="#121212", width=2)),
                 hovertemplate=(
-                    "<b>%{label}</b> (%{customdata[2]})<br>"
+                    "<b>%{label}</b><br>"
                     "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
                 ),
-                root_color="#181818",
+                root_color="#121212",
             )
 
             fig_treemap = style_fig(fig_treemap, height=460)
             fig_treemap.update_layout(
-                margin=dict(t=25, b=15, l=10, r=10),
+                margin=dict(t=10, b=10, l=10, r=10),
                 coloraxis_showscale=False,
             )
             st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info("No non-zero stock P&L records found for the selected broker.")
-
 
