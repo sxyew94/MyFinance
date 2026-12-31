@@ -1183,7 +1183,7 @@ elif active_page == "💸  Expense":
 
                 if prev_months_count > 0 and yoy_lookup:
 
-                new_cat = clicked_cats[0] if clicked_cats else None
+                    new_cat = clicked_cats[0] if clicked_cats else None
                 if new_cat != st.session_state["exp_sel_cat"]:
                     st.session_state["exp_sel_cat"] = new_cat
                     st.rerun()
