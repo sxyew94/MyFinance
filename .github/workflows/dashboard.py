@@ -964,7 +964,6 @@ elif active_page == "💸  Expense":
         # ==========================================
         # ROW 3: Interactive Category Monthly Avg Bar + Last Year Green Benchmark Line
         # ==========================================
-        # 1. Compute Completed-Month Average per Category
         if sel_mo:
             cat_base_df = curr_yr_all[curr_yr_all["month_year"].dt.strftime("%b %Y") == sel_mo].copy()
             cat_divisor = 1
@@ -1038,56 +1037,6 @@ elif active_page == "💸  Expense":
                     else:
                         bar_colors.append("#FB7185" if i < 3 else "#333333")
 
-                fig_cat = go.Figure(
-                    go.Bar(
-                        x=cat_summary["Amount"],
-                        y=cat_summary["Category"],
-                        orientation="h",
-                        marker_color=bar_colors,
-                        text=cat_summary["Amount"].apply(lambda v: f"S${v:,.0f}"),
-                        textposition="outside",
-                        cliponaxis=False,
-                        textfont=dict(color="#F5F5F5", size=11),
-                        hovertemplate="%{y}: S$%{x:,.0f}<extra></extra>",
-                    )
-                )
-                fig_cat = style_fig(fig_cat, height=dynamic_h)
-                max_cat_x = cat_summary["Amount"].max() if not cat_summary.empty else 100
-                cat_title_scope = sel_mo if sel_mo else str(selected_exp_year)
-                fig_cat.update_layout(
-                    title=f"Expenses by Category ({cat_title_scope} • Click Bar to Filter)",
-                    xaxis_title="Total Spend (SGD)",
-                    yaxis_title="",
-                    margin=dict(t=55, b=35, l=10, r=55),
-                    xaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_x * 1.24]),
-                    yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11)),
-                )
-                cat_event = st.plotly_chart(
-                    fig_cat,
-                    use_container_width=True,
-                    config={"displayModeBar": False},
-                    on_select="rerun",
-                    selection_mode="points",
-                    key="cat_exp_chart",
-                )
-                clicked_cats = (
-                    [pt["y"] for pt in cat_event.selection.points]
-                    if cat_event and cat_event.selection.points
-                    else []
-                )
-                new_cat = clicked_cats[0] if clicked_cats else None
-                if new_cat != st.session_state["exp_sel_cat"]:
-                    st.session_state["exp_sel_cat"] = new_cat
-                    st.rerun()
-
-                        with bar_col:
-                bar_colors = []
-                for i, c_row in cat_summary.iterrows():
-                    if sel_cat:
-                        bar_colors.append("#FB7185" if c_row["Category"] == sel_cat else "#2A2A2A")
-                    else:
-                        bar_colors.append("#FB7185" if i < 3 else "#333333")
-
                 cat_summary["Prev_Avg"] = [
                     yoy_lookup.get(c_name, (0.0, "0%", 0.0, 0.0))[3]
                     for c_name in cat_summary["Category"]
@@ -1113,6 +1062,69 @@ elif active_page == "💸  Expense":
                         ),
                     )
                 )
+
+                if prev_months_count > 0:
+                    shapes = []
+                    for idx, r in cat_summary.iterrows():
+                        p_val = r["Prev_Avg"]
+                        if p_val > 0:
+                            shapes.append(
+                                dict(
+                                    type="line",
+                                    xref="x",
+                                    yref="y",
+                                    x0=p_val,
+                                    x1=p_val,
+                                    y0=idx - 0.36,
+                                    y1=idx + 0.36,
+                                    line=dict(color="#4ADE80", width=3),
+                                )
+                            )
+                    fig_cat.update_layout(shapes=shapes)
+                    fig_cat.add_trace(
+                        go.Scatter(
+                            x=[None],
+                            y=[None],
+                            mode="lines",
+                            line=dict(color="#4ADE80", width=3),
+                            name=f"{selected_exp_year - 1} Monthly Avg",
+                        )
+                    )
+
+                fig_cat = style_fig(fig_cat, height=dynamic_h)
+                max_bar_x = cat_summary["Avg_Amount"].max() if not cat_summary.empty else 100
+                max_prev_x = cat_summary["Prev_Avg"].max() if not cat_summary.empty else 0
+                max_cat_x = max(max_bar_x, max_prev_x, 100)
+
+                cat_title_scope = sel_mo if sel_mo else f"{selected_exp_year} • {cat_divisor} Mos"
+                fig_cat.update_layout(
+                    title=f"Monthly Avg Spend by Category ({cat_title_scope})",
+                    xaxis_title="Monthly Avg Spend (SGD)",
+                    yaxis_title="",
+                    showlegend=(prev_months_count > 0),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                    margin=dict(t=65, b=35, l=10, r=55),
+                    xaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_x * 1.24]),
+                    yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11)),
+                )
+
+                cat_event = st.plotly_chart(
+                    fig_cat,
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                    on_select="rerun",
+                    selection_mode="points",
+                    key="cat_exp_chart",
+                )
+                clicked_cats = (
+                    [pt["y"] for pt in cat_event.selection.points]
+                    if cat_event and cat_event.selection.points
+                    else []
+                )
+                new_cat = clicked_cats[0] if clicked_cats else None
+                if new_cat != st.session_state["exp_sel_cat"]:
+                    st.session_state["exp_sel_cat"] = new_cat
+                    st.rerun()
 
                 # Green vertical benchmark line on each bar for last year's monthly average
                 if prev_months_count > 0:
