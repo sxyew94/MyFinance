@@ -1515,24 +1515,33 @@ elif active_page == "📈  Investment":
                 custom_data=["PL_Label", "Status", "Sector_Label"],
             )
 
+            fig_treemap = style_fig(fig_treemap, height=460)
+
             fig_treemap.update_traces(
                 texttemplate="<b>%{label}</b><br>%{customdata[0]}",
                 textposition="middle center",
                 textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
-                marker=dict(line=dict(color="#121212", width=2)),
+                marker=dict(
+                    line=dict(color="#121212", width=2),
+                    pad=dict(t=24, l=3, r=3, b=3),
+                ),
+                pathbar=dict(visible=False),
+                root_color="rgba(0,0,0,0)",
                 hovertemplate=(
                     "<b>%{label}</b><br>"
                     "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
                 ),
-                root_color="#121212",
             )
 
-            fig_treemap = style_fig(fig_treemap, height=460)
             fig_treemap.update_layout(
-                margin=dict(t=10, b=10, l=10, r=10),
+                margin=dict(t=0, b=0, l=0, r=0),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
                 coloraxis_showscale=False,
             )
+
             st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info("No non-zero stock P&L records found for the selected broker.")
+
 
