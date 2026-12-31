@@ -845,7 +845,7 @@ elif active_page == "💸  Expense":
         st.write("")
 
         # ==========================================
-        # ROW 2: Budget (Needs/Wants) x Type (Fix/Variable) Pie + Side Category Breakdown
+        # ROW 2: Needs/Wants Pie + Notes Stacked Below (Same Width as Top KPIs)
         # ==========================================
         curr_yr_view["Budget_Clean"] = curr_yr_view["Budget"].astype(str).str.strip().str.title()
         curr_yr_view["Type_Clean"] = curr_yr_view["Type"].astype(str).str.strip().str.title()
@@ -872,32 +872,42 @@ elif active_page == "💸  Expense":
             "Wants • Variable": "#FB7185",
         }
 
-        pie_col, side_col = st.columns([1.15, 1.35])
+        # Match exact [1.15, 2.35] column width ratio of Row 1
+        r2_left, r2_right = st.columns([1.15, 2.35])
 
-        with pie_col:
+        with r2_left:
             pie_scope = sel_mo if sel_mo else str(selected_exp_year)
             fig_seg = px.pie(
                 seg_summary[seg_summary["Amount"] > 0],
                 names="Segment",
                 values="Amount",
+                hole=0.52,
                 title=f"Needs vs. Wants × Fix vs. Variable ({pie_scope})",
                 color="Segment",
                 color_discrete_map=seg_color_map,
             )
             fig_seg.update_traces(
-                texttemplate="%{label}<br>%{percent}",
-                textposition="outside",
-                textfont=dict(color="#F5F5F5", size=12),
-                outsidetextfont=dict(color="#F5F5F5", size=12),
+                textinfo="none",
                 marker=dict(line=dict(color="#181818", width=2)),
                 hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
             )
-            fig_seg = style_fig(fig_seg, height=420)
-            fig_seg.update_layout(showlegend=False, margin=dict(t=60, b=40, l=40, r=40))
+            fig_seg = style_fig(fig_seg, height=270)
+            fig_seg.update_layout(
+                showlegend=False,
+                margin=dict(t=55, b=15, l=20, r=20),
+                annotations=[
+                    dict(
+                        text=f"<b>S${total_view_spend:,.0f}</b><br><span style='font-size:11px;color:#A3A3A3;'>Total</span>",
+                        x=0.5,
+                        y=0.5,
+                        font=dict(size=15, color="#F5F5F5"),
+                        showarrow=False,
+                    )
+                ],
+            )
             st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
 
-        with side_col:
-            st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+            # Breakdown Notes Directly Below Pie Chart in Same Column
             for _, row in seg_summary.iterrows():
                 seg_label = row["Segment"]
                 pct_val = row["Pct"]
@@ -910,31 +920,31 @@ elif active_page == "💸  Expense":
                     <div style="
                         background-color: #181818;
                         border: 1px solid #2A2A2A;
-                        border-radius: 12px;
-                        padding: 12px 16px;
-                        margin-bottom: 10px;
+                        border-radius: 10px;
+                        padding: 10px 14px;
+                        margin-top: 8px;
                         display: flex;
                         align-items: center;
-                        gap: 16px;
+                        gap: 12px;
                     ">
                         <div style="
-                            min-width: 68px;
+                            min-width: 62px;
                             text-align: center;
                             border-left: 4px solid {dot_color};
-                            padding-left: 10px;
+                            padding-left: 8px;
                         ">
-                            <div style="color: #F5F5F5; font-size: 1.45rem; font-weight: 800; line-height: 1.1;">
+                            <div style="color: #F5F5F5; font-size: 1.25rem; font-weight: 800; line-height: 1.1;">
                                 {pct_val:.0f}%
                             </div>
-                            <div style="color: #A3A3A3; font-size: 0.8rem; margin-top: 2px;">
+                            <div style="color: #A3A3A3; font-size: 0.75rem; margin-top: 2px;">
                                 S${amt_val:,.0f}
                             </div>
                         </div>
                         <div>
-                            <div style="color: #F5F5F5; font-size: 1rem; font-weight: 700; margin-bottom: 3px;">
+                            <div style="color: #F5F5F5; font-size: 0.9rem; font-weight: 700; margin-bottom: 2px;">
                                 {seg_label}
                             </div>
-                            <div style="color: #A3A3A3; font-size: 0.85rem; line-height: 1.35;">
+                            <div style="color: #A3A3A3; font-size: 0.78rem; line-height: 1.3;">
                                 {cat_list_str}
                             </div>
                         </div>
