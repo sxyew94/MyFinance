@@ -980,56 +980,6 @@ elif active_page == "💸  Expense":
             "Wants • Fix": "#F59E0B",
             "Wants • Variable": "#FB7185",
         }
-
-        # Match exact [1.15, 2.35] column width ratio of Row 1
-        r2_left, r2_right = st.columns([1.15, 2.35])
-
-            # Breakdown Notes Directly Below Pie Chart in Same Column
-            for _, row in seg_summary.iterrows():
-                seg_label = row["Segment"]
-                pct_val = row["Pct"]
-                amt_val = row["Amount"]
-                dot_color = seg_color_map.get(seg_label, "#1DB954")
-                cat_list_str = seg_categories.get(seg_label, "No spend recorded")
-
-                st.markdown(
-                    f"""
-                    <div style="
-                        background-color: #181818;
-                        border: 1px solid #2A2A2A;
-                        border-radius: 10px;
-                        padding: 10px 14px;
-                        margin-top: 8px;
-                        display: flex;
-                        align-items: center;
-                        gap: 12px;
-                    ">
-                        <div style="
-                            min-width: 62px;
-                            text-align: center;
-                            border-left: 4px solid {dot_color};
-                            padding-left: 8px;
-                        ">
-                            <div style="color: #F5F5F5; font-size: 1.25rem; font-weight: 800; line-height: 1.1;">
-                                {pct_val:.0f}%
-                            </div>
-                            <div style="color: #A3A3A3; font-size: 0.75rem; margin-top: 2px;">
-                                S${amt_val:,.0f}
-                            </div>
-                        </div>
-                        <div>
-                            <div style="color: #F5F5F5; font-size: 0.9rem; font-weight: 700; margin-bottom: 2px;">
-                                {seg_label}
-                            </div>
-                            <div style="color: #A3A3A3; font-size: 0.78rem; line-height: 1.3;">
-                                {cat_list_str}
-                            </div>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
         # ==========================================
         # ROW 3: Interactive Category Monthly Avg Bar + Last Year Green Benchmark Line
         # ==========================================
