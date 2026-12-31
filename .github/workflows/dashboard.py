@@ -1570,66 +1570,114 @@ elif active_page == "📈  Investment":
             st.info("No non-zero stock P&L records found for the selected broker.")
 
     # ==========================================
-    # Cumulative Return Comparison: Portfolio vs. S&P 500
+    # Dual-Axis Comparison: Portfolio Cumulative Return (%) vs. S&P 500 Price
     # ==========================================
     if not monthly_df.empty:
         monthly_df.columns = monthly_df.columns.str.strip()
-
-        # Find matching columns case-insensitively
         col_map = {c.lower().replace(" ", "_"): c for c in monthly_df.columns}
-        port_col = col_map.get("cumulative_r_total")
-        sp_col = col_map.get("sp500_cumulative_r") or col_map.get("s&p_cumulative_r")
 
-        if "month_year" in monthly_df.columns and port_col and sp_col:
+        dep_col = col_map.get("deposit_sgd") or col_map.get("deposit(sgd)")
+        wd_col = col_map.get("withdraw_sgd") or col_map.get("withdraw(sgd)")
+        end_col = col_map.get("ending_total_assets")
+        prev_col = col_map.get("previous_month_assets")
+        sp_price_col = col_map.get("s.p") or col_map.get("sp500") or col_map.get("sp500_close")
+
+        if all(["month_year" in monthly_df.columns, dep_col, wd_col, end_col, prev_col, sp_price_col]):
             st.markdown(
                 "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
-                "Cumulative Return (%): My Portfolio vs. S&P 500"
+                "My Portfolio Return (%) vs. S&P 500 Price"
                 "</div>",
                 unsafe_allow_html=True,
             )
 
             perf_df = monthly_df.copy()
             perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
-            perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
+            for c in [dep_col, wd_col, end_col, prev_col, sp_price_col]:
+                perf_df[c] = pd.to_numeric(perf_df[c], errors="coerce")
 
-            # Convert decimal returns into percentages
-            perf_df["Portfolio_Cum_Ret"] = pd.to_numeric(perf_df[port_col], errors="coerce") * 100
-            perf_df["SP500_Cum_Ret"] = pd.to_numeric(perf_df[sp_col], errors="coerce") * 100
+            # Drop rows missing S&P price or assets so both series start on the exact same month
+            perf_df = perf_df.dropna(subset=[end_col, sp_price_col]).sort_values("month_year").reset_index(drop=True)
+            perf_df[[dep_col, wd_col, prev_col]] = perf_df[[dep_col, wd_col, prev_col]].fillna(0.0)
 
-            fig_bench = go.Figure()
+            # 1. Recalculate Monthly Return directly from cash flows & assets (ignoring precomputed r)
+            net_flow = perf_df[dep_col] - perf_df[wd_col]
+            monthly_pl = perf_df[end_col] - perf_df[prev_col] - net_flow
+
+            capital_base = perf_df.apply(
+                lambda r: (r[dep_col] - r[wd_col])
+                if r[prev_col] == 0
+                else (r[prev_col] + 0.5 * (r[dep_col] - r[wd_col])),
+                axis=1,
+            )
+            perf_df["calc_monthly_ret"] = (monthly_pl / capital_base.replace(0, pd.NA)).fillna(0.0)
+
+            # Compound and rebase so the first plotted month starts at exact 0.0%
+            cum_growth = (1 + perf_df["calc_monthly_ret"]).cumprod()
+            perf_df["Portfolio_Cum_Ret"] = (cum_growth / cum_growth.iloc[0] - 1) * 100
+
+            # 2. Align right-axis range so S&P 500's starting price sits at the exact same level as 0%
+            p_min, p_max = perf_df["Portfolio_Cum_Ret"].min(), perf_df["Portfolio_Cum_Ret"].max()
+            p_pad = max((p_max - p_min) * 0.1, 5.0)
+            y1_min, y1_max = p_min - p_pad, p_max + p_pad
+
+            sp_start = perf_df[sp_price_col].iloc[0]
+            # Map left-axis % range directly to equivalent S&P price range
+            y2_min = sp_start * (1 + y1_min / 100.0)
+            y2_max = sp_start * (1 + y1_max / 100.0)
+
+            # 3. Build Dual-Axis Chart
+            fig_bench = make_subplots(specs=[[{"secondary_y": True}]])
 
             fig_bench.add_trace(
                 go.Scatter(
                     x=perf_df["month_year"],
                     y=perf_df["Portfolio_Cum_Ret"],
                     mode="lines+markers",
-                    name="My Portfolio (%)",
+                    name="My Portfolio Return (%)",
                     line=dict(color="#1DB954", width=3),
                     hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
-                )
+                ),
+                secondary_y=False,
             )
 
             fig_bench.add_trace(
                 go.Scatter(
                     x=perf_df["month_year"],
-                    y=perf_df["SP500_Cum_Ret"],
-                    mode="lines",
-                    name="S&P 500 (%)",
+                    y=perf_df[sp_price_col],
+                    mode="lines+markers",
+                    name="S&P 500 Price",
                     line=dict(color="#60A5FA", width=2.5, dash="dot"),
-                    hovertemplate="%{y:+.2f}%<extra>S&P 500</extra>",
-                )
+                    marker=dict(size=5),
+                    hovertemplate="$%{y:,.2f}<extra>S&P 500</extra>",
+                ),
+                secondary_y=True,
             )
 
-            fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)")
-            fig_bench = style_fig(fig_bench, height=400)
+            fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)", secondary_y=False)
+            fig_bench = style_fig(fig_bench, height=420)
+
+            fig_bench.update_yaxes(
+                title_text="Portfolio Return (%)",
+                ticksuffix="%",
+                range=[y1_min, y1_max],
+                secondary_y=False,
+            )
+            fig_bench.update_yaxes(
+                title_text="S&P 500 Index Price",
+                tickprefix="$",
+                tickformat=",.0f",
+                range=[y2_min, y2_max],
+                showgrid=False,
+                secondary_y=True,
+            )
             fig_bench.update_layout(
-                yaxis_title="Cumulative Return (%)",
-                yaxis_ticksuffix="%",
                 hovermode="x unified",
                 margin=dict(t=20, b=20, l=10, r=10),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
             )
 
             st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
         else:
-            st.warning(f"Benchmark columns not found. Available columns: {list(monthly_df.columns)}")
+            st.warning(f"Missing required columns. Found: {list(monthly_df.columns)}")
+
 
