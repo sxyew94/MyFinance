@@ -323,9 +323,11 @@ if monthly_df.empty:
     st.warning("No completed historical month data found.")
     st.stop()
 
+monthly_desc = monthly_df.sort_values("month_year", ascending=False).reset_index(drop=True)
+
 if active_page == "📊  Overview":
     month_options = monthly_desc["month_year"].dt.strftime("%b %Y").tolist()
-
+    
     title_col, filter_col = st.columns([3, 1])
     with title_col:
         st.markdown(
