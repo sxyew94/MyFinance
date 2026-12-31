@@ -1088,6 +1088,13 @@ combined_df['option_type'] = combined_df['option_type'].map({'PUT': 'P', 'CALL':
 combined_df = combined_df.drop(columns=['fx_rate', 'total', 'order_amount'])
 combined_df.head()
 
+monthly_investment_summary["month_year"] = (
+    pd.to_datetime(monthly_investment_summary["month_year"])
+    .dt.to_period("M")
+    .dt.to_timestamp()
+    .astype("datetime64[ns]")
+)
+
 expense_df = expense.copy()
 
 # 1. Clean Amount column to numeric floats
