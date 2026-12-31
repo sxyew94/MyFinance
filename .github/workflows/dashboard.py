@@ -759,19 +759,20 @@ elif active_page == "💸  Expense":
         # ROW 1: Left Column (2 KPIs + Cumulative Line) | Right Column (Interactive Monthly Bar)
         # ==========================================
         r1_left, r1_right = st.columns([1.15, 2.35])
-
         with r1_left:
             kpi_scope = f" • {sel_cat}" if sel_cat else ""
+            avg_val_color = "#FB7185" if exp_diff > 0 else ("#1DB954" if exp_diff < 0 else "#F5F5F5")
+
             st.markdown(
                 f"""
-                <div style="background-color: #181818; border: 1px solid #2A2A2A; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;">
-                    <div style="color: #A3A3A3; font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;">
+                <div style="padding: 8px 4px; margin-bottom: 14px;">
+                    <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 6px;">
                         Avg Monthly Expense ({selected_exp_year}{kpi_scope})
                     </div>
-                    <div style="color: #F5F5F5; font-size: 2.15rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;">
+                    <div style="color: {avg_val_color}; font-size: 3.1rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
                         S${curr_avg_monthly:,.0f}
                     </div>
-                    <div style="display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 3px 9px; font-size: 0.8rem; font-weight: 600;">
+                    <div style="display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 4px 10px; font-size: 0.85rem; font-weight: 600;">
                         {exp_arrow} {exp_delta_text}
                     </div>
                 </div>
