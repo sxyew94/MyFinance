@@ -1396,10 +1396,10 @@ elif active_page == "📈  Investment":
                         height: 100%;
                     ">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                            <span style="color: #A3A3A3; font-size: 0.92rem; font-weight: 400;">{b_name}</span>
-                            <span style="color: #737373; font-size: 0.78rem; font-weight: 400;">{b_share:.1f}%</span>
+                            <span style="color: #A3A3A3; font-size: 0.92rem; font-weight: 200;">{b_name}</span>
+                            <span style="color: #737373; font-size: 0.78rem; font-weight: 200;">{b_share:.1f}%</span>
                         </div>
-                        <div style="color: #F5F5F5; font-size: 1.75rem; font-weight: 400; line-height: 1.15; margin-bottom: 6px;">
+                        <div style="color: #F5F5F5; font-size: 1.75rem; font-weight: 300; line-height: 1.15; margin-bottom: 6px;">
                             S${b_val:,.0f}
                         </div>
                         <div style="color: {cash_col}; font-size: 0.82rem; font-weight: 200; margin-bottom: 8px;">
