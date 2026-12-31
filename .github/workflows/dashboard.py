@@ -1707,23 +1707,27 @@ elif active_page == "📈  Investment":
         )
         st_df["pl"] = pd.to_numeric(st_df["pl"], errors="coerce").fillna(0.0)
 
-        # Header + Broker Filter
-        tm_head_col, tm_filter_col = st.columns([3, 1])
+        # Header + Broker Filter + Security Type Filter
+        tm_head_col, tm_broker_col, tm_sec_col = st.columns([2.2, 1, 1], gap="medium")
         with tm_head_col:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:0.75rem; font-weight:700; margin-top: 18px;'>"
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px;'>"
                 "Total P&L by Stock & Security Type"
                 "</div>",
                 unsafe_allow_html=True,
             )
-        with tm_filter_col:
+        with tm_broker_col:
             broker_opts = ["All Brokers"] + sorted(st_df["Brokers"].unique().tolist())
             sel_tm_broker = st.selectbox("Broker Filter", options=broker_opts, index=0, key="tm_broker_select")
 
         if sel_tm_broker != "All Brokers":
             st_df = st_df[st_df["Brokers"] == sel_tm_broker]
 
-        # --- Security Type Metric Cards Above Treemap ---
+        with tm_sec_col:
+            sec_opts = ["All Security Types"] + sorted(st_df["security_type"].unique().tolist())
+            sel_tm_sec = st.selectbox("Security Type Filter", options=sec_opts, index=0, key="tm_sec_select")
+
+        # --- Security Type Metric Cards Above Treemap (reflects selected Broker) ---
         sec_type_df = (
             st_df.groupby("security_type", as_index=False)["pl"]
             .sum()
@@ -1747,6 +1751,10 @@ elif active_page == "📈  Investment":
                         f"</div>",
                         unsafe_allow_html=True,
                     )
+
+        # Apply Security Type Filter to the Treemap
+        if sel_tm_sec != "All Security Types":
+            st_df = st_df[st_df["security_type"] == sel_tm_sec]
 
         # --- Full-Width Stock P&L Treemap ---
         stock_pl_df = st_df.groupby(["stock_type", "stock"], as_index=False)["pl"].sum()
@@ -1784,7 +1792,7 @@ elif active_page == "📈  Investment":
                 custom_data=["PL_Label", "Status", "Sector_Label"],
             )
 
-            fig_treemap = style_fig(fig_treemap, height=480)
+            fig_treemap = style_fig(fig_treemap, height=450)
 
             fig_treemap.update_traces(
                 texttemplate="<b>%{label}</b><br>%{customdata[0]}",
@@ -1811,5 +1819,5 @@ elif active_page == "📈  Investment":
 
             st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
         else:
-            st.info("No non-zero stock P&L records found for the selected broker.")
+            st.info("No non-zero stock P&L records found for the selected filters.")
 
