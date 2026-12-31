@@ -746,13 +746,6 @@ investment_summary['month_year_dt'] = pd.to_datetime(investment_summary['month_y
 
 # 2. Get the first day of the current month
 first_of_this_month = pd.Timestamp.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-print("Available columns:", investment_summary.columns.tolist())
-# 3. Filter for Crypto, non-zero P&L, and month_year strictly before current month (< first_of_this_month)
-crypto_pl_df = investment_summary[
-    (investment_summary['Brokers'].str.contains('Crypto', case=False, na=False)) &
-    (investment_summary['P_L'] != 0) &
-    (investment_summary['month_year_dt'] < first_of_this_month)
-][['month_year', 'Brokers', 'P_L']]
 
 # View the extracted columns
 crypto_pl_df
@@ -1037,6 +1030,13 @@ for col in selected_columns:
             .str.replace(',', '', regex=False)
         )
         investment_summary[col] = pd.to_numeric(investment_summary[col], errors='coerce').fillna(0)
+        
+# 3. Filter for Crypto, non-zero P&L, and month_year strictly before current month (< first_of_this_month)
+crypto_pl_df = investment_summary[
+    (investment_summary['Brokers'].str.contains('Crypto', case=False, na=False)) &
+    (investment_summary['P_L'] != 0) &
+    (investment_summary['month_year_dt'] < first_of_this_month)
+][['month_year', 'Brokers', 'P_L']]
 
 # 3. Group by month_year on combined_summary
 combined_summary = investment_summary.groupby('month_year', as_index=False)[selected_columns].sum()
