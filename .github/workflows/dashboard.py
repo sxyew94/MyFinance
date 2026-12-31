@@ -207,8 +207,7 @@ def style_fig(fig, height=340):
         ),
     )
     return fig
-
-
+    
 # ==========================================
 # Load Data & Exclude Current Month Globally
 # ==========================================
