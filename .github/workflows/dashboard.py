@@ -123,8 +123,8 @@ st.markdown(
     }
 
     /* Completely Hide Radio Circle Input & Dot */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label input[type="radio"],
-    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child:not(:last-child) {
+    section[data-testid="stSidebar"] div[data-testid="stRadio"] label > div:first-child,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child {
         display: none !important;
     }
 
