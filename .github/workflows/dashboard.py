@@ -1250,6 +1250,110 @@ elif active_page == "💸  Expense":
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
+elif active_page == "📈  Investment":
 
+    if not inv_summary_df.empty:
+        # Filter to completed months (< current month) to match Overview KPIs
+        current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
+        inv_completed = inv_summary_df[inv_summary_df["month_year"] < current_month_start].copy()
+        if inv_completed.empty:
+            inv_completed = inv_summary_df.copy()
 
+        latest_inv_date = inv_completed["month_year"].max()
+        latest_inv_label = latest_inv_date.strftime("%b %Y")
+        latest_inv_year = latest_inv_date.year
+
+        # YTD baseline (Dec of previous year, or earliest month in current year)
+        prev_dec_inv = inv_completed[
+            (inv_completed["month_year"].dt.year == latest_inv_year - 1)
+            & (inv_completed["month_year"].dt.month == 12)
+        ]
+        same_yr_inv = inv_completed[inv_completed["month_year"].dt.year == latest_inv_year]
+        if not prev_dec_inv.empty:
+            base_inv_date = prev_dec_inv["month_year"].max()
+        else:
+            base_inv_date = same_yr_inv["month_year"].min()
+        base_inv_label = base_inv_date.strftime("%b %Y")
+
+        curr_broker_df = (
+            inv_completed[inv_completed["month_year"] == latest_inv_date]
+            .groupby("Brokers", as_index=False)["ending_total_assets"]
+            .sum()
+            .sort_values("ending_total_assets", ascending=False)
+            .reset_index(drop=True)
+        )
+        base_broker_map = (
+            inv_completed[inv_completed["month_year"] == base_inv_date]
+            .groupby("Brokers")["ending_total_assets"]
+            .sum()
+            .to_dict()
+        )
+
+        total_inv_curr = curr_broker_df["ending_total_assets"].sum()
+        total_inv_base = sum(base_broker_map.values())
+        inv_ytd_diff = total_inv_curr - total_inv_base
+        inv_ytd_pct = (inv_ytd_diff / total_inv_base * 100) if total_inv_base != 0 else 0.0
+
+        if inv_ytd_diff >= 0:
+            inv_badge_col = "#4ADE80"
+            inv_badge_bg = "rgba(29, 185, 84, 0.14)"
+            inv_arrow = "▲"
+            inv_badge_txt = f"+S${inv_ytd_diff:,.0f} (+{inv_ytd_pct:.1f}% YTD vs {base_inv_label})"
+        else:
+            inv_badge_col = "#FB7185"
+            inv_badge_bg = "rgba(244, 63, 94, 0.14)"
+            inv_arrow = "▼"
+            inv_badge_txt = f"-S${abs(inv_ytd_diff):,.0f} ({inv_ytd_pct:.1f}% YTD vs {base_inv_label})"
+
+        # Dynamic columns: [1.35 for borderless Overall Hero] + [1.0 per broker]
+        num_brokers = len(curr_broker_df)
+        kpi_cols = st.columns([1.35] + [1.0] * max(num_brokers, 1))
+
+        # Left: Borderless Overall Investment Hero Metric
+        with kpi_cols[0]:
+            st.markdown(
+                f"""
+                <div style="padding: 8px 4px;">
+                    <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 6px;">
+                        Overall Investment ({latest_inv_label})
+                    </div>
+                    <div style="color: #F5F5F5; font-size: 3.1rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
+                        S${total_inv_curr:,.0f}
+                    </div>
+                    <div style="
+                        display: inline-block;
+                        background-color: {inv_badge_bg};
+                        color: {inv_badge_col};
+                        border-radius: 6px;
+                        padding: 4px 10px;
+                        font-size: 0.85rem;
+                        font-weight: 600;
+                    ">
+                        {inv_arrow} {inv_badge_txt}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        # Right: Individual Broker Cards
+        for idx, b_row in curr_broker_df.iterrows():
+            b_name = str(b_row["Brokers"]).strip()
+            b_val = b_row["ending_total_assets"]
+            b_share = (b_val / total_inv_curr * 100) if total_inv_curr > 0 else 0.0
+            b_base = base_broker_map.get(b_row["Brokers"], 0.0)
+            b_diff = b_val - b_base
+            b_delta_str = (
+                f"+S${b_diff:,.0f} ({b_share:.1f}% share)"
+                if b_diff >= 0
+                else f"-S${abs(b_diff):,.0f} ({b_share:.1f}% share)"
+            )
+            with kpi_cols[idx + 1]:
+                st.metric(
+                    label=f"{b_name} ({latest_inv_label})",
+                    value=f"S${b_val:,.0f}",
+                    delta=b_delta_str,
+                )
+
+        st.write("")
 
