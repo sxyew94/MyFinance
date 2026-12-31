@@ -220,6 +220,7 @@ def load_data():
     er_df = pd.read_csv("data/processed/gsheet_expenseratio.csv")
     inv_summary_df = pd.read_csv("data/processed/investment_summary.csv")
     cpf_cum_df = pd.read_csv("data/processed/cpf_grouped_monthly.csv")
+    brokers_df = pd.read_csv("data/processed/brokers.csv")
 
     current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
 
@@ -252,9 +253,12 @@ def load_data():
             inv_summary_df[col] = pd.to_numeric(inv_summary_df[col], errors="coerce").fillna(0.0)
         else:
             inv_summary_df[col] = 0.0
+    for col in ["pl", "realized_p_l", "unrealized_p_l"]:
+        if col in brokers_df.columns:
+            brokers_df[col] = pd.to_numeric(brokers_df[col], errors="coerce").fillna(0.0)
+        else:
+            brokers_df[col] = 0.0
 
-
-    
     # Exclude current in-progress month from Overview Asset KPIs
     monthly_df = (
         monthly_df[monthly_df["month_year"] < current_month_start]
@@ -324,9 +328,9 @@ def load_data():
     )
     monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
 
-    return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df
+    return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df
 
-monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df = load_data()
+monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df = load_data()
 
 if monthly_df.empty:
     st.warning("No completed historical month data found.")
@@ -1438,4 +1442,90 @@ elif active_page == "📈  Investment":
                 )
 
         st.write("")
+            # ==========================================
+    # Stock P&L Treemap by Ticker (Green = Profit, Red = Loss)
+    # ==========================================
+    if not brokers_df.empty and {"stock", "pl"}.issubset(brokers_df.columns):
+        st_df = brokers_df.copy()
+        st_df["stock"] = st_df["stock"].astype(str).str.strip().str.upper()
+        st_df["stock_type"] = (
+            st_df["stock_type"].fillna("Other").astype(str).str.strip()
+            if "stock_type" in st_df.columns
+            else "All"
+        )
+        st_df["Brokers"] = (
+            st_df["Brokers"].fillna("Unknown").astype(str).str.strip()
+            if "Brokers" in st_df.columns
+            else "All"
+        )
+
+        # Optional Broker Filter right above the treemap
+        tm_head_col, tm_filter_col = st.columns([3, 1])
+        with tm_head_col:
+            st.markdown(
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 6px;'>"
+                "Total P&L by Stock (Green = Profit • Red = Loss)"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+        with tm_filter_col:
+            broker_opts = ["All Brokers"] + sorted(st_df["Brokers"].unique().tolist())
+            sel_tm_broker = st.selectbox("Broker Filter", options=broker_opts, index=0, key="tm_broker_select")
+
+        if sel_tm_broker != "All Brokers":
+            st_df = st_df[st_df["Brokers"] == sel_tm_broker]
+
+        stock_pl_df = (
+            st_df.groupby(["stock_type", "stock"], as_index=False)["pl"]
+            .sum()
+        )
+        # Exclude exact 0 P&L rows so treemap blocks stay clean
+        stock_pl_df = stock_pl_df[stock_pl_df["pl"] != 0].copy()
+
+        if not stock_pl_df.empty:
+            stock_pl_df["Abs_PL"] = stock_pl_df["pl"].abs()
+            stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(
+                lambda v: f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
+            )
+            stock_pl_df["Status"] = stock_pl_df["pl"].apply(lambda v: "Profit" if v > 0 else "Loss")
+
+            max_abs = stock_pl_df["Abs_PL"].max()
+
+            fig_treemap = px.treemap(
+                stock_pl_df,
+                path=[px.Constant("All Stocks"), "stock_type", "stock"],
+                values="Abs_PL",
+                color="pl",
+                color_continuous_scale=[
+                    [0.0, "#E11D48"],   # Deep Red (Largest Loss)
+                    [0.45, "#FB7185"],  # Soft Coral Red (Small Loss)
+                    [0.5, "#262626"],   # Neutral Charcoal (Breakeven)
+                    [0.55, "#4ADE80"],  # Light Mint Green (Small Profit)
+                    [1.0, "#1DB954"],   # Vibrant Green (Largest Profit)
+                ],
+                range_color=[-max_abs, max_abs],
+                custom_data=["PL_Label", "Status", "stock_type"],
+            )
+
+            fig_treemap.update_traces(
+                texttemplate="<b>%{label}</b><br>%{customdata[0]}",
+                textposition="middle center",
+                textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
+                marker=dict(line=dict(color="#121212", width=2)),
+                hovertemplate=(
+                    "<b>%{label}</b> (%{customdata[2]})<br>"
+                    "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
+                ),
+                root_color="#181818",
+            )
+
+            fig_treemap = style_fig(fig_treemap, height=460)
+            fig_treemap.update_layout(
+                margin=dict(t=25, b=15, l=10, r=10),
+                coloraxis_showscale=False,
+            )
+            st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No non-zero stock P&L records found for the selected broker.")
+
 
