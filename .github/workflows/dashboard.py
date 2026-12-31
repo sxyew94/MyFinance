@@ -867,7 +867,7 @@ elif active_page == "💸  Expense":
                 marker=dict(line=dict(color="#181818", width=2)),
                 hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
             )
-            fig_seg = style_fig(fig_seg, height=265)
+            fig_seg = style_fig(fig_seg, height=290)
             fig_seg.update_layout(
                 showlegend=False,
                 margin=dict(t=65, b=10, l=20, r=20),
