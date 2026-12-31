@@ -260,67 +260,60 @@ print(grouped_monthly)
 # Export grouped_monthly to CSV
 grouped_monthly.to_csv("data/processed/cpf_grouped_monthly.csv", index=False)
 
-# Filter for .csv files starting with 'PL'
-csv_files = [
-    item
-    for item in repo_items
-    if item['type'] == 'file'
-    and item['name'].startswith('PL')
-    and item['name'].endswith('.csv')
-]
+# Search recursively in the GitHub repo for any CSV starting with "PL"
+csv_files = sorted(glob.glob("**/PL*.csv", recursive=True))
+
+print(f"Found {len(csv_files)} PL CSV file(s): {csv_files}")
 
 # Dictionaries to group tables by index across all files
-tables_by_index = {}
+tables_by_index = {}  # e.g., {0: [df_file1, df_file2], 1: [df_file1, df_file2]}
 
-for file_info in csv_files:
-  file_name = file_info['name']
-  download_url = file_info['download_url']
-  print(f'Processing: {file_name}')
+for file_path in csv_files:
+    file_name = os.path.basename(file_path)
+    print(f"Processing: {file_name}")
 
-  # Fetch the raw file content from GitHub
-  file_response = requests.get(download_url, headers=headers)
-  file_response.raise_for_status()
-  lines = file_response.text.splitlines(keepends=True)
+    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        lines = f.readlines()
 
-  header_indices = []
-  for idx, line in enumerate(lines):
-    first_col = line.split(',')[0].strip().replace('"', '')
-    if first_col == 'CurrencyPrimary':
-      header_indices.append(idx)
+    header_indices = []
+    for idx, line in enumerate(lines):
+        first_col = line.split(",")[0].strip().replace('"', "")
+        if first_col == "CurrencyPrimary":
+            header_indices.append(idx)
 
-  if not header_indices:
-    print(f"  --> No 'CurrencyPrimary' header found in {file_name}. Skipping.\n")
-    continue
+    if not header_indices:
+        print(f"  --> No 'CurrencyPrimary' header found in {file_name}. Skipping.\n")
+        continue
 
-  for i in range(len(header_indices)):
-    start_idx = header_indices[i]
-    end_idx = header_indices[i + 1] if i + 1 < len(header_indices) else len(lines)
+    for i in range(len(header_indices)):
+        start_idx = header_indices[i]
+        end_idx = header_indices[i + 1] if i + 1 < len(header_indices) else len(lines)
 
-    table_chunk = ''.join(lines[start_idx:end_idx])
+        table_chunk = "".join(lines[start_idx:end_idx])
 
-    try:
-      df = pd.read_csv(io.StringIO(table_chunk))
-      df = df.dropna(how='all')
+        try:
+            df = pd.read_csv(io.StringIO(table_chunk))
+            df = df.dropna(how="all")
 
-      # Group dataframes by table index (0 for Table 1, 1 for Table 2, etc.)
-      if i not in tables_by_index:
-        tables_by_index[i] = []
-      tables_by_index[i].append(df)
+            # Group dataframes by table index (0 for Table 1, 1 for Table 2, etc.)
+            if i not in tables_by_index:
+                tables_by_index[i] = []
+            tables_by_index[i].append(df)
 
-      print(f'  --> Table {i+1} extracted successfully (Shape: {df.shape})')
-    except Exception as e:
-      print(f'  --> Error parsing Table {i+1}: {e}')
+            print(f"  --> Table {i + 1} extracted successfully (Shape: {df.shape})")
+        except Exception as e:
+            print(f"  --> Error parsing Table {i + 1}: {e}")
 
-  print('-' * 50)
+    print("-" * 50)
 
 # Combine matching tables across all files
 combined_tables = {}
 for table_idx, df_list in tables_by_index.items():
-  combined_df = pd.concat(df_list, ignore_index=True)
-  combined_tables[f'Table_{table_idx + 1}'] = combined_df
-  print(f'Combined Table {table_idx + 1} shape: {combined_df.shape}')
+    combined_df = pd.concat(df_list, ignore_index=True)
+    combined_tables[f"Table_{table_idx + 1}"] = combined_df
+    print(f"Combined Table {table_idx + 1} shape: {combined_df.shape}")
 
-print('\nAll files successfully combined!')
+print("\nAll PL files successfully combined!")
 
 # Access individual combined tables
 balance_df = combined_tables['Table_1']
