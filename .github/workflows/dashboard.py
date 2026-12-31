@@ -825,76 +825,76 @@ elif active_page == "💸  Expense":
                     showlegend=False,
                 )
                 st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False})
-    # ==========================================
-    # Annual Actual Expense Ratio (Total_Expense / Salary) Line Chart
-    # ==========================================
-    er_calc_df = monthly_df.copy()
-    er_calc_df["Year"] = er_calc_df["month_year"].dt.year.astype(int)
-
-    annual_er = (
-        er_calc_df.groupby("Year", as_index=False)
-        .agg(
-            Total_Expense=("Total_Expense", "sum"),
-            Total_Salary=("salary", "sum"),
-            Target_Ratio=("Expense_Ratio", "mean"),
-        )
-        .sort_values("Year", ascending=True)
-        .reset_index(drop=True)
-    )
-    annual_er = annual_er[annual_er["Total_Salary"] > 0].copy()
-    annual_er["Actual_Expense_Ratio"] = annual_er["Total_Expense"] / annual_er["Total_Salary"]
-    annual_er["Year_Str"] = annual_er["Year"].astype(str)
-
-    if not annual_er.empty:
-        fig_er = go.Figure()
-
-        # 1. Actual Annual Expense Ratio Line
-        fig_er.add_trace(
-            go.Scatter(
-                x=annual_er["Year_Str"],
-                y=annual_er["Actual_Expense_Ratio"],
-                mode="lines+markers+text",
-                name="Actual Expense Ratio",
-                line=dict(color="#1DB954", width=3),
-                marker=dict(color="#4ADE80", size=9),
-                text=annual_er["Actual_Expense_Ratio"].apply(lambda v: f"{v:.1%}"),
-                textposition="top center",
-                textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
-                customdata=annual_er[["Total_Expense", "Total_Salary"]],
-                hovertemplate=(
-                    "Year %{x}<br>"
-                    "Actual Ratio: %{y:.1%}<br>"
-                    "Total Expense: S$%{customdata[0]:,.0f}<br>"
-                    "Total Salary: S$%{customdata[1]:,.0f}<extra></extra>"
-                ),
-            )
-        )
-
-        # 2. Target Expense Ratio Reference Line (from your Expense_Ratio column)
-        if annual_er["Target_Ratio"].sum() > 0:
-            fig_er.add_trace(
-                go.Scatter(
-                    x=annual_er["Year_Str"],
-                    y=annual_er["Target_Ratio"],
-                    mode="lines+markers",
-                    name="Target Expense Ratio",
-                    line=dict(color="#F59E0B", width=2, dash="dash"),
-                    marker=dict(color="#F59E0B", size=6),
-                    hovertemplate="Year %{x} Target Ratio: %{y:.1%}<extra></extra>",
+            # ==========================================
+            # Annual Actual Expense Ratio (Total_Expense / Salary) Line Chart
+            # ==========================================
+            er_calc_df = monthly_df.copy()
+            er_calc_df["Year"] = er_calc_df["month_year"].dt.year.astype(int)
+        
+            annual_er = (
+                er_calc_df.groupby("Year", as_index=False)
+                .agg(
+                    Total_Expense=("Total_Expense", "sum"),
+                    Total_Salary=("salary", "sum"),
+                    Target_Ratio=("Expense_Ratio", "mean"),
                 )
+                .sort_values("Year", ascending=True)
+                .reset_index(drop=True)
             )
-
-        fig_er = style_fig(fig_er, height=360)
-        max_er = max(annual_er["Actual_Expense_Ratio"].max(), annual_er["Target_Ratio"].max(), 0.5)
-        fig_er.update_layout(
-            title="Annual Expense Ratio (Total Expense ÷ Salary)",
-            xaxis_title="Year",
-            yaxis_title="Expense Ratio",
-            margin=dict(t=65, b=35, l=15, r=20),
-            legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-            yaxis=dict(tickformat=".0%", range=[0, max_er * 1.22]),
-        )
-        st.plotly_chart(fig_er, use_container_width=True, config={"displayModeBar": False})
+            annual_er = annual_er[annual_er["Total_Salary"] > 0].copy()
+            annual_er["Actual_Expense_Ratio"] = annual_er["Total_Expense"] / annual_er["Total_Salary"]
+            annual_er["Year_Str"] = annual_er["Year"].astype(str)
+        
+            if not annual_er.empty:
+                fig_er = go.Figure()
+        
+                # 1. Actual Annual Expense Ratio Line
+                fig_er.add_trace(
+                    go.Scatter(
+                        x=annual_er["Year_Str"],
+                        y=annual_er["Actual_Expense_Ratio"],
+                        mode="lines+markers+text",
+                        name="Actual Expense Ratio",
+                        line=dict(color="#1DB954", width=3),
+                        marker=dict(color="#4ADE80", size=9),
+                        text=annual_er["Actual_Expense_Ratio"].apply(lambda v: f"{v:.1%}"),
+                        textposition="top center",
+                        textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                        customdata=annual_er[["Total_Expense", "Total_Salary"]],
+                        hovertemplate=(
+                            "Year %{x}<br>"
+                            "Actual Ratio: %{y:.1%}<br>"
+                            "Total Expense: S$%{customdata[0]:,.0f}<br>"
+                            "Total Salary: S$%{customdata[1]:,.0f}<extra></extra>"
+                        ),
+                    )
+                )
+        
+                # 2. Target Expense Ratio Reference Line (from your Expense_Ratio column)
+                if annual_er["Target_Ratio"].sum() > 0:
+                    fig_er.add_trace(
+                        go.Scatter(
+                            x=annual_er["Year_Str"],
+                            y=annual_er["Target_Ratio"],
+                            mode="lines+markers",
+                            name="Target Expense Ratio",
+                            line=dict(color="#F59E0B", width=2, dash="dash"),
+                            marker=dict(color="#F59E0B", size=6),
+                            hovertemplate="Year %{x} Target Ratio: %{y:.1%}<extra></extra>",
+                        )
+                    )
+        
+                fig_er = style_fig(fig_er, height=360)
+                max_er = max(annual_er["Actual_Expense_Ratio"].max(), annual_er["Target_Ratio"].max(), 0.5)
+                fig_er.update_layout(
+                    title="Annual Expense Ratio (Total Expense ÷ Salary)",
+                    xaxis_title="Year",
+                    yaxis_title="Expense Ratio",
+                    margin=dict(t=65, b=35, l=15, r=20),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
+                    yaxis=dict(tickformat=".0%", range=[0, max_er * 1.22]),
+                )
+                st.plotly_chart(fig_er, use_container_width=True, config={"displayModeBar": False})
 
             # 3. Needs vs. Wants × Fix vs. Variable Donut + Breakdown Notes Directly Below
             curr_yr_view["Budget_Clean"] = curr_yr_view["Budget"].astype(str).str.strip().str.title()
