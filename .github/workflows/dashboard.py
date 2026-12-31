@@ -231,13 +231,13 @@ def load_data():
             df.rename(columns={"Month_Year": "month_year"}, inplace=True)
         if "month_year" in df.columns:
             df["month_year"] = pd.to_datetime(df["month_year"])
-    
+
     if "month_year" in inv_summary_df.columns:
         inv_summary_df["month_year"] = pd.to_datetime(inv_summary_df["month_year"])
     for col in ["ending_total_assets", "ending_cash_balance"]:
         if col in inv_summary_df.columns:
             inv_summary_df[col] = pd.to_numeric(inv_summary_df[col], errors="coerce").fillna(0.0)
-            
+
     if "Month_Year" in cpf_cum_df.columns and "month_year" not in cpf_cum_df.columns:
         cpf_cum_df.rename(columns={"Month_Year": "month_year"}, inplace=True)
     cpf_cum_df["month_year"] = pd.to_datetime(cpf_cum_df["month_year"])
@@ -247,8 +247,6 @@ def load_data():
         .sort_values("month_year", ascending=True)
         .reset_index(drop=True)
     )
-    if "month_year" in inv_summary_df.columns:
-        inv_summary_df["month_year"] = pd.to_datetime(inv_summary_df["month_year"])
 
     for col in ["ending_total_assets", "ending_cash_balance", "Deposit(SGD)", "Withdraw(SGD)"]:
         if col in inv_summary_df.columns:
@@ -260,22 +258,31 @@ def load_data():
             brokers_df[col] = pd.to_numeric(brokers_df[col], errors="coerce").fillna(0.0)
         else:
             brokers_df[col] = 0.0
+
+    # Keep your original return statement from load_data() here!
+    return monthly_df, cpf_breakdown_df, expense_df, salary_df, er_df, inv_summary_df, cpf_cum_df, brokers_df
+
+
 @st.cache_data(ttl=86400)
 def load_benchmarks():
     result = {}
-    stooq_map = {"^GSPC": "%5Espx", "^IXIC": "%5Endq"}
+    stooq_map = {"^GSPC": "^spx", "^IXIC": "^ndq"}
 
     for label, sym in stooq_map.items():
         url = f"https://stooq.com{sym}&i=m"
         try:
-            s_df = pd.read_csv(url)
-            s_df["Date"] = pd.to_datetime(s_df["Date"]).dt.to_period("M").dt.to_timestamp()
-            s = s_df.set_index("Date")["Close"].dropna().groupby(level=0).last()
-            result[label] = s
+            s_df = pd.read_csv(url, storage_options={"User-Agent": "Mozilla/5.0"})
+            if {"Date", "Close"}.issubset(s_df.columns):
+                s_df["Date"] = pd.to_datetime(s_df["Date"]).dt.to_period("M").dt.to_timestamp()
+                s = s_df.set_index("Date")["Close"].dropna().groupby(level=0).last()
+                result[label] = s
+            else:
+                result[label] = pd.Series(dtype=float)
         except Exception:
             result[label] = pd.Series(dtype=float)
 
     return pd.DataFrame(result)
+
 
     # Exclude current in-progress month from Overview Asset KPIs
     monthly_df = (
