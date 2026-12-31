@@ -1559,7 +1559,7 @@ elif active_page == "📈  Investment":
                     )
 
                     fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)", secondary_y=False)
-                    fig_bench = style_fig(fig_bench, height=430)
+                    fig_bench = style_fig(fig_bench, height=330)
 
                     fig_bench.update_yaxes(
                         title_text="Portfolio Return (%)",
