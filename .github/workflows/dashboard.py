@@ -1582,7 +1582,8 @@ elif active_page == "📈  Investment":
         prev_col = col_map.get("previous_month_assets")
 
         # Prioritize 'S.P' (which has actual values) over empty 'SP500_Close'
-        sp_candidates = [col_map.get(k) for k in ["s.p", "sp500", "sp500_close"] if col_map.get(k)]
+               # Prioritize 'S_P' (which has actual values) over empty 'SP500_Close'
+        sp_candidates = [col_map.get(k) for k in ["s_p", "s.p", "sp500", "sp500_close"] if col_map.get(k)]
         sp_price_col = next(
             (c for c in sp_candidates if pd.to_numeric(monthly_df[c], errors="coerce").notna().any()),
             None,
