@@ -607,6 +607,7 @@ elif active_page == "💸  Expense":
         default_yr_idx = exp_years.index(this_year) if this_year in exp_years else 0
 
         # Header + Active Filter Indicator + Year Selector
+        
         exp_head_col, exp_reset_col, exp_yr_col = st.columns([2.4, 0.8, 0.8])
         with exp_head_col:
             st.subheader("Expense Analysis")
@@ -1260,6 +1261,19 @@ elif active_page == "💸  Expense":
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
 elif active_page == "📈  Investment":
+    st.markdown(
+        """
+        <div style="padding-top: 4px; padding-bottom: 12px;">
+            <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
+                Investment
+            </div>
+            <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
+                Portfolio performance, broker allocation, and YTD P&L
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if not inv_summary_df.empty:
         current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
