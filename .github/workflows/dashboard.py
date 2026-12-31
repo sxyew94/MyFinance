@@ -1155,24 +1155,7 @@ elif active_page == "💸  Expense":
                         )
                     )
 
-                fig_cat = style_fig(fig_cat, height=dynamic_h)
-                max_bar_x = cat_summary["Avg_Amount"].max() if not cat_summary.empty else 100
-                max_prev_x = cat_summary["Prev_Avg"].max() if not cat_summary.empty else 0
-                max_cat_x = max(max_bar_x, max_prev_x, 100)
-
-                cat_title_scope = sel_mo if sel_mo else f"{selected_exp_year} • {cat_divisor} Mos"
-                fig_cat.update_layout(
-                    title=f"Monthly Avg Spend by Category ({cat_title_scope})",
-                    xaxis_title="Monthly Avg Spend (SGD)",
-                    yaxis_title="",
-                    showlegend=(prev_months_count > 0),
-                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-                    margin=dict(t=65, b=35, l=10, r=55),
-                    xaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_x * 1.24]),
-                    yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11)),
-                )
-
-                cat_event = st.plotly_chart(
+                 cat_event = st.plotly_chart(
                     fig_cat,
                     use_container_width=True,
                     config={"displayModeBar": False},
@@ -1185,6 +1168,14 @@ elif active_page == "💸  Expense":
                     if cat_event and cat_event.selection.points
                     else []
                 )
+                new_cat = clicked_cats[0] if clicked_cats else None
+                if new_cat != st.session_state["exp_sel_cat"]:
+                    st.session_state["exp_sel_cat"] = new_cat
+                    st.rerun()
+
+            with metric_col:
+                if prev_months_count > 0 and yoy_lookup:
+
                 new_cat = clicked_cats[0] if clicked_cats else None
                 if new_cat != st.session_state["exp_sel_cat"]:
                     st.session_state["exp_sel_cat"] = new_cat
