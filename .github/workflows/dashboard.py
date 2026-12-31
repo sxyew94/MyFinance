@@ -1692,4 +1692,168 @@ elif active_page == "📈  Investment":
         else:
             st.warning(f"Missing required columns. Found: {list(monthly_df.columns)}")
 
+    # ==========================================
+    # 1. Open Positions (Non-Zero Unrealized P&L)
+    # ==========================================
+    if not brokers_df.empty and "unrealized_p_l" in brokers_df.columns:
+        st.markdown(
+            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px;'>"
+            "Open Positions (Unrealized P&L)"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+        open_df = brokers_df.copy()
+        open_df["unrealized_p_l"] = pd.to_numeric(open_df["unrealized_p_l"], errors="coerce").fillna(0.0)
+        open_df = open_df[open_df["unrealized_p_l"].abs() > 1e-6].copy()
+
+        if not open_df.empty:
+            # Build clean contract/ticker label (handles both OPT and STK)
+            def format_contract(row):
+                ticker = str(row.get("stock", "")).strip().upper()
+                sec_type = str(row.get("security_type", "")).strip().upper()
+                if sec_type == "OPT":
+                    exp = str(row.get("expiration_date", "")).strip()
+                    opt = str(row.get("option_type", "")).strip().upper()
+                    strike = row.get("strike_price", "")
+                    strike_str = f"${float(strike):g}" if pd.notna(strike) and str(strike).strip() != "" else ""
+                    return f"{ticker} {exp} {strike_str} {opt}".strip()
+                return ticker
+
+            open_df["Position"] = open_df.apply(format_contract, axis=1)
+
+            # Summary KPIs for Open Positions
+            tot_unrealized = open_df["unrealized_p_l"].sum()
+            kpi1, kpi2 = st.columns(2)
+            kpi1.metric("Active Open Positions", f"{len(open_df)}")
+            kpi2.metric(
+                "Total Unrealized P&L",
+                f"{'+' if tot_unrealized >= 0 else '-'}${abs(tot_unrealized):,.2f}",
+            )
+
+            # Select & format display columns
+            display_cols = [
+                c for c in [
+                    "Brokers",
+                    "Position",
+                    "security_type",
+                    "stock_type",
+                    "order_qty",
+                    "average_price",
+                    "live_price",
+                    "unrealized_p_l",
+                ]
+                if c in open_df.columns
+            ]
+
+            table_df = open_df[display_cols].sort_values("unrealized_p_l", ascending=False).reset_index(drop=True)
+            table_df = table_df.rename(
+                columns={
+                    "Brokers": "Broker",
+                    "security_type": "Type",
+                    "stock_type": "Sector",
+                    "order_qty": "Qty",
+                    "average_price": "Avg Price",
+                    "live_price": "Live Price",
+                    "unrealized_p_l": "Unrealized P&L",
+                }
+            )
+
+            def color_pl(val):
+                if isinstance(val, (int, float)):
+                    if val > 0:
+                        return "color: #1DB954; font-weight: 600;"
+                    elif val < 0:
+                        return "color: #FB7185; font-weight: 600;"
+                return ""
+
+            styled_open = (
+                table_df.style
+                .format(
+                    {
+                        "Qty": "{:,.2f}",
+                        "Avg Price": "${:,.2f}",
+                        "Live Price": "${:,.2f}",
+                        "Unrealized P&L": "${:+,.2f}",
+                    },
+                    na_rep="-",
+                )
+                .map(color_pl, subset=["Unrealized P&L"])
+            )
+
+            st.dataframe(styled_open, use_container_width=True, hide_index=True)
+        else:
+            st.info("No open positions with non-zero unrealized P&L found.")
+
+    # ==========================================
+    # 2. Total P&L Across Each Security Type
+    # ==========================================
+    if not brokers_df.empty and {"security_type", "pl"}.issubset(brokers_df.columns):
+        st.markdown(
+            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px;'>"
+            "Total P&L by Security Type"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+        sec_df = brokers_df.copy()
+        sec_df["security_type"] = (
+            sec_df["security_type"]
+            .fillna("Other")
+            .astype(str)
+            .str.strip()
+            .replace({"": "Other", "nan": "Other"})
+            .str.upper()
+        )
+        sec_df["pl"] = pd.to_numeric(sec_df["pl"], errors="coerce").fillna(0.0)
+
+        sec_summary = (
+            sec_df.groupby("security_type", as_index=False)
+            .agg(
+                Total_PL=("pl", "sum"),
+                Trade_Count=("pl", "count"),
+            )
+            .sort_values("Total_PL", ascending=False)
+            .reset_index(drop=True)
+        )
+
+        sec_summary["Color"] = sec_summary["Total_PL"].apply(lambda v: "#1DB954" if v >= 0 else "#E11D48")
+        sec_summary["PL_Text"] = sec_summary["Total_PL"].apply(
+            lambda v: f"+${v:,.2f}" if v >= 0 else f"-${abs(v):,.2f}"
+        )
+
+        fig_sec = go.Figure(
+            go.Bar(
+                x=sec_summary["security_type"],
+                y=sec_summary["Total_PL"],
+                marker_color=sec_summary["Color"],
+                text=sec_summary["PL_Text"],
+                textposition="outside",
+                textfont=dict(color="#F5F5F5", size=13),
+                customdata=sec_summary["Trade_Count"],
+                hovertemplate=(
+                    "<b>%{x}</b><br>"
+                    "Total P&L: %{text}<br>"
+                    "Records: %{customdata}<extra></extra>"
+                ),
+            )
+        )
+
+        # Add generous top/bottom padding so outside bar labels never clip
+        y_min = min(sec_summary["Total_PL"].min(), 0)
+        y_max = max(sec_summary["Total_PL"].max(), 0)
+        pad = max((y_max - y_min) * 0.18, 100)
+
+        fig_sec.add_hline(y=0, line_width=1, line_color="rgba(255,255,255,0.2)")
+        fig_sec = style_fig(fig_sec, height=380)
+        fig_sec.update_layout(
+            xaxis_title="Security Type",
+            yaxis_title="Total P&L ($)",
+            yaxis_tickprefix="$",
+            yaxis_range=[y_min - (pad if y_min < 0 else 0), y_max + pad],
+            margin=dict(t=25, b=20, l=10, r=10),
+            showlegend=False,
+        )
+
+        st.plotly_chart(fig_sec, use_container_width=True, config={"displayModeBar": False})
 
