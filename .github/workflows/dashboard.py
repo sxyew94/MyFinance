@@ -1586,9 +1586,20 @@ elif active_page == "📈  Investment":
     with row1_right:
         if not brokers_df.empty and "unrealized_p_l" in brokers_df.columns:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
-                "Open Positions (Unrealized P&L)"
-                "</div>",
+                """
+                <style>
+                [data-testid="stDataFrame"],
+                [data-testid="stDataFrame"] > div,
+                [data-testid="stDataFrame"] iframe {
+                    border: none !important;
+                    box-shadow: none !important;
+                    background-color: transparent !important;
+                }
+                </style>
+                <div style='color:#F5F5F5; font-size:0.75rem; font-weight:700; margin-bottom: 8px;'>
+                Open Positions (Unrealized P&L)
+                </div>
+                """,
                 unsafe_allow_html=True,
             )
 
@@ -1596,9 +1607,13 @@ elif active_page == "📈  Investment":
             open_df["unrealized_p_l"] = pd.to_numeric(open_df["unrealized_p_l"], errors="coerce").fillna(0.0)
             open_df = open_df[open_df["unrealized_p_l"].abs() > 1e-6].copy()
 
+            # Remove rows where stock ticker is missing/NAN
+            open_df["stock_clean"] = open_df["stock"].fillna("").astype(str).str.strip().str.upper()
+            open_df = open_df[~open_df["stock_clean"].isin(["", "NAN", "NONE", "NULL"])].copy()
+
             if not open_df.empty:
                 def format_contract(row):
-                    ticker = str(row.get("stock", "")).strip().upper()
+                    ticker = row["stock_clean"]
                     sec_type = str(row.get("security_type", "")).strip().upper()
                     if sec_type == "OPT":
                         exp = str(row.get("expiration_date", "")).strip()
@@ -1629,6 +1644,10 @@ elif active_page == "📈  Investment":
                 ]
 
                 table_df = open_df[display_cols].sort_values("unrealized_p_l", ascending=False).reset_index(drop=True)
+                for num_c in ["order_qty", "average_price", "live_price"]:
+                    if num_c in table_df.columns:
+                        table_df[num_c] = pd.to_numeric(table_df[num_c], errors="coerce")
+
                 table_df = table_df.rename(
                     columns={
                         "Brokers": "Broker",
@@ -1654,7 +1673,7 @@ elif active_page == "📈  Investment":
                             "Qty": "{:,.2f}",
                             "Avg": "${:,.2f}",
                             "Live": "${:,.2f}",
-                            "Unrealized P&L": "${:+,.2f}",
+                            "Unrealized P&L": lambda v: f"+${v:,.2f}" if v >= 0 else f"-${abs(v):,.2f}",
                         },
                         na_rep="-",
                     )
