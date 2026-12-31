@@ -1343,10 +1343,6 @@ elif active_page == "📈  Investment":
         with kpi_cols[0]:
             st.markdown(
                 f"""
-                <div style="padding: 8px 4px;">
-                    <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 4px;">
-                        Overall Investment ({latest_inv_label})
-                    </div>
                     <div style="color: #F5F5F5; font-size: 3.0rem; font-weight: 800; line-height: 1.1; margin-bottom: 6px;">
                         S${total_inv_curr:,.0f}
                     </div>
@@ -1403,10 +1399,10 @@ elif active_page == "📈  Investment":
                             <span style="color: #A3A3A3; font-size: 0.92rem; font-weight: 600;">{b_name}</span>
                             <span style="color: #737373; font-size: 0.78rem; font-weight: 600;">{b_share:.1f}%</span>
                         </div>
-                        <div style="color: #F5F5F5; font-size: 1.75rem; font-weight: 800; line-height: 1.15; margin-bottom: 6px;">
+                        <div style="color: #F5F5F5; font-size: 1.75rem; font-weight: 500; line-height: 1.15; margin-bottom: 6px;">
                             S${b_val:,.0f}
                         </div>
-                        <div style="color: {cash_col}; font-size: 0.82rem; font-weight: 600; margin-bottom: 8px;">
+                        <div style="color: {cash_col}; font-size: 0.82rem; font-weight: 300; margin-bottom: 8px;">
                             Cash: {cash_str}
                         </div>
                         <div style="
