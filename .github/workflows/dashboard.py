@@ -100,71 +100,47 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-# ==========================================
-# Left Sidebar Menu
-# ==========================================
-with st.sidebar:
-    st.markdown(
-        """
-        <div style="padding: 6px 4px 18px 4px; border-bottom: 1px solid #2A2A2A; margin-bottom: 16px;">
-            <div style="font-size: 1.65rem; font-weight: 800; font-style: italic; letter-spacing: -0.5px;">
-                <span style="color: #F5F5F5;">XY</span><span style="color: #1DB954;">Finance</span>
-            </div>
-            <div style="color: #A3A3A3; font-size: 0.78rem; margin-top: 2px;">
-                Personal Wealth Tracker
-            </div>
-        </div>
-        <div style="color: #737373; font-size: 0.72rem; font-weight: 700; letter-spacing: 1px; margin-bottom: 8px; padding-left: 6px;">
-            MENU
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    /* Left Sidebar Navigation Styling (Narrow + Pill Highlight, No Radio Circle) */
+    section[data-testid="stSidebar"] {
+        background-color: #161616 !important;
+        border-right: 1px solid #2A2A2A !important;
+        min-width: 210px !important;
+        max-width: 210px !important;
+        width: 210px !important;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] {
+        gap: 6px;
+        width: 100%;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        background-color: transparent;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: 10px 12px;
+        width: 100%;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+        background-color: #222222;
+    }
 
-    active_page = st.radio(
-        "Navigation",
-        options=[
-            "📊  Overview",
-            "💸  Expense",
-            "📈  Investment",
-            "🏦  CPF",
-            "📋  Key Metrics",
-        ],
-        label_visibility="collapsed",
-    )
-    
-def style_fig(fig, height=340):
-    fig.update_layout(
-        paper_bgcolor="#181818",
-        plot_bgcolor="#181818",
-        height=height,
-        margin=dict(t=60, b=25, l=15, r=15),
-        font=dict(color="#F5F5F5"),
-        title_font=dict(color="#F5F5F5", size=16),
-        legend=dict(
-            font=dict(color="#A3A3A3"),
-            bgcolor="rgba(0,0,0,0)",
-            orientation="h",
-            yanchor="bottom",
-            y=1.01,
-            xanchor="left",
-            x=0,
-        ),
-        xaxis=dict(
-            gridcolor="#2A2A2A",
-            zerolinecolor="#2A2A2A",
-            tickfont=dict(color="#A3A3A3"),
-            title_font=dict(color="#A3A3A3"),
-        ),
-        yaxis=dict(
-            gridcolor="#2A2A2A",
-            zerolinecolor="#2A2A2A",
-            tickfont=dict(color="#A3A3A3"),
-            title_font=dict(color="#A3A3A3"),
-            tickformat=",.0f",
-        ),
-    )
-    return fig
+    /* Completely Hide Radio Circle Input & Dot */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label input[type="radio"],
+    section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child:not(:last-child) {
+        display: none !important;
+    }
+
+    /* Active Selected Item: Subtle Green Pill + Bright Green Text */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+        background-color: rgba(29, 185, 84, 0.14) !important;
+        border: 1px solid rgba(29, 185, 84, 0.45) !important;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) * {
+        color: #1DB954 !important;
+        font-weight: 700 !important;
+    }
 
 # ==========================================
 # Load Data & Exclude Current Month Globally
