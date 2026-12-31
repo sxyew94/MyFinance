@@ -1470,13 +1470,216 @@ elif active_page == "📈  Investment":
 
         st.write("")
     # ==========================================
-    # Stock P&L Treemap by Ticker (Green = Profit, Red = Loss)
+    # ROW 1: Portfolio vs. S&P 500 Line Chart (Left) | Open Positions Table (Right)
+    # ==========================================
+    row1_left, row1_right = st.columns([1.4, 1], gap="medium")
+
+    with row1_left:
+        if not monthly_df.empty:
+            monthly_df.columns = monthly_df.columns.str.strip()
+            col_map = {c.lower().replace(" ", "_"): c for c in monthly_df.columns}
+
+            dep_col = col_map.get("deposit_sgd") or col_map.get("deposit(sgd)")
+            wd_col = col_map.get("withdraw_sgd") or col_map.get("withdraw(sgd)")
+            end_col = col_map.get("ending_total_assets")
+            prev_col = col_map.get("previous_month_assets")
+
+            sp_candidates = [col_map.get(k) for k in ["s_p", "s.p", "sp500", "sp500_close"] if col_map.get(k)]
+            sp_price_col = next(
+                (c for c in sp_candidates if pd.to_numeric(monthly_df[c], errors="coerce").notna().any()),
+                None,
+            )
+
+            if all(["month_year" in monthly_df.columns, dep_col, wd_col, end_col, prev_col, sp_price_col]):
+                perf_df = monthly_df.copy()
+                perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
+                for c in [dep_col, wd_col, end_col, prev_col, sp_price_col]:
+                    perf_df[c] = pd.to_numeric(perf_df[c], errors="coerce")
+
+                perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
+                perf_df[sp_price_col] = perf_df[sp_price_col].ffill().bfill()
+                perf_df = perf_df.dropna(subset=[end_col, sp_price_col]).reset_index(drop=True)
+                perf_df[[dep_col, wd_col, prev_col]] = perf_df[[dep_col, wd_col, prev_col]].fillna(0.0)
+
+                if not perf_df.empty:
+                    st.markdown(
+                        "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
+                        "My Portfolio Return (%) vs. S&P 500 Price"
+                        "</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                    net_flow = perf_df[dep_col] - perf_df[wd_col]
+                    monthly_pl = perf_df[end_col] - perf_df[prev_col] - net_flow
+
+                    capital_base = perf_df.apply(
+                        lambda r: (r[dep_col] - r[wd_col])
+                        if r[prev_col] == 0
+                        else (r[prev_col] + 0.5 * (r[dep_col] - r[wd_col])),
+                        axis=1,
+                    )
+                    perf_df["calc_monthly_ret"] = (monthly_pl / capital_base.replace(0, pd.NA)).fillna(0.0)
+
+                    cum_growth = (1 + perf_df["calc_monthly_ret"]).cumprod()
+                    perf_df["Portfolio_Cum_Ret"] = (cum_growth / cum_growth.iloc[0] - 1) * 100
+
+                    p_min, p_max = perf_df["Portfolio_Cum_Ret"].min(), perf_df["Portfolio_Cum_Ret"].max()
+                    p_pad = max((p_max - p_min) * 0.1, 5.0)
+                    y1_min, y1_max = p_min - p_pad, p_max + p_pad
+
+                    sp_start = perf_df[sp_price_col].iloc[0]
+                    y2_min = sp_start * (1 + y1_min / 100.0)
+                    y2_max = sp_start * (1 + y1_max / 100.0)
+
+                    fig_bench = make_subplots(specs=[[{"secondary_y": True}]])
+
+                    fig_bench.add_trace(
+                        go.Scatter(
+                            x=perf_df["month_year"],
+                            y=perf_df["Portfolio_Cum_Ret"],
+                            mode="lines+markers",
+                            name="My Portfolio Return (%)",
+                            line=dict(color="#1DB954", width=3),
+                            hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
+                        ),
+                        secondary_y=False,
+                    )
+
+                    fig_bench.add_trace(
+                        go.Scatter(
+                            x=perf_df["month_year"],
+                            y=perf_df[sp_price_col],
+                            mode="lines+markers",
+                            name="S&P 500 Price",
+                            line=dict(color="#60A5FA", width=2.5, dash="dot"),
+                            marker=dict(size=5),
+                            hovertemplate="$%{y:,.2f}<extra>S&P 500</extra>",
+                        ),
+                        secondary_y=True,
+                    )
+
+                    fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)", secondary_y=False)
+                    fig_bench = style_fig(fig_bench, height=430)
+
+                    fig_bench.update_yaxes(
+                        title_text="Portfolio Return (%)",
+                        ticksuffix="%",
+                        range=[y1_min, y1_max],
+                        secondary_y=False,
+                    )
+                    fig_bench.update_yaxes(
+                        title_text="S&P 500 Price",
+                        tickprefix="$",
+                        tickformat=",.0f",
+                        range=[y2_min, y2_max],
+                        showgrid=False,
+                        secondary_y=True,
+                    )
+                    fig_bench.update_layout(
+                        hovermode="x unified",
+                        margin=dict(t=20, b=10, l=10, r=10),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                    )
+
+                    st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
+
+    with row1_right:
+        if not brokers_df.empty and "unrealized_p_l" in brokers_df.columns:
+            st.markdown(
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
+                "Open Positions (Unrealized P&L)"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+            open_df = brokers_df.copy()
+            open_df["unrealized_p_l"] = pd.to_numeric(open_df["unrealized_p_l"], errors="coerce").fillna(0.0)
+            open_df = open_df[open_df["unrealized_p_l"].abs() > 1e-6].copy()
+
+            if not open_df.empty:
+                def format_contract(row):
+                    ticker = str(row.get("stock", "")).strip().upper()
+                    sec_type = str(row.get("security_type", "")).strip().upper()
+                    if sec_type == "OPT":
+                        exp = str(row.get("expiration_date", "")).strip()
+                        opt = str(row.get("option_type", "")).strip().upper()
+                        strike = row.get("strike_price", "")
+                        strike_str = f"${float(strike):g}" if pd.notna(strike) and str(strike).strip() != "" else ""
+                        return f"{ticker} {exp} {strike_str} {opt}".strip()
+                    return ticker
+
+                open_df["Position"] = open_df.apply(format_contract, axis=1)
+
+                tot_unrealized = open_df["unrealized_p_l"].sum()
+                kpi1, kpi2 = st.columns(2)
+                kpi1.metric("Active Positions", f"{len(open_df)}")
+                kpi2.metric(
+                    "Total Unrealized P&L",
+                    f"{'+' if tot_unrealized >= 0 else '-'}${abs(tot_unrealized):,.2f}",
+                )
+
+                # Sector and Type removed for a clean, compact side-by-side table
+                display_cols = [
+                    c for c in [
+                        "Brokers",
+                        "Position",
+                        "order_qty",
+                        "average_price",
+                        "live_price",
+                        "unrealized_p_l",
+                    ]
+                    if c in open_df.columns
+                ]
+
+                table_df = open_df[display_cols].sort_values("unrealized_p_l", ascending=False).reset_index(drop=True)
+                table_df = table_df.rename(
+                    columns={
+                        "Brokers": "Broker",
+                        "order_qty": "Qty",
+                        "average_price": "Avg",
+                        "live_price": "Live",
+                        "unrealized_p_l": "Unrealized P&L",
+                    }
+                )
+
+                def color_pl(val):
+                    if isinstance(val, (int, float)):
+                        if val > 0:
+                            return "color: #1DB954; font-weight: 600;"
+                        elif val < 0:
+                            return "color: #FB7185; font-weight: 600;"
+                    return ""
+
+                styled_open = (
+                    table_df.style
+                    .format(
+                        {
+                            "Qty": "{:,.2f}",
+                            "Avg": "${:,.2f}",
+                            "Live": "${:,.2f}",
+                            "Unrealized P&L": "${:+,.2f}",
+                        },
+                        na_rep="-",
+                    )
+                    .map(color_pl, subset=["Unrealized P&L"])
+                )
+
+                st.dataframe(styled_open, height=345, use_container_width=True, hide_index=True)
+            else:
+                st.info("No open positions with non-zero unrealized P&L found.")
+
+    # ==========================================
+    # ROW 2: Stock P&L Treemap (Left) | Sector P&L Horizontal Bar Chart (Right)
     # ==========================================
     if not brokers_df.empty and {"stock", "pl"}.issubset(brokers_df.columns):
         st_df = brokers_df.copy()
         st_df["stock"] = st_df["stock"].astype(str).str.strip().str.upper()
         st_df["stock_type"] = (
-            st_df["stock_type"].fillna("Other").astype(str).str.strip()
+            st_df["stock_type"]
+            .fillna("Other")
+            .astype(str)
+            .str.strip()
+            .replace({"": "Other", "nan": "Other"})
             if "stock_type" in st_df.columns
             else "All"
         )
@@ -1485,13 +1688,14 @@ elif active_page == "📈  Investment":
             if "Brokers" in st_df.columns
             else "All"
         )
+        st_df["pl"] = pd.to_numeric(st_df["pl"], errors="coerce").fillna(0.0)
 
-        # Optional Broker Filter right above the treemap
+        # Shared Broker Filter above Row 2 (applies to both Treemap & Sector Bar Chart)
         tm_head_col, tm_filter_col = st.columns([3, 1])
         with tm_head_col:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 6px;'>"
-                "Total P&L by Stocks"
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
+                "Total P&L Breakdown by Stock & Sector"
                 "</div>",
                 unsafe_allow_html=True,
             )
@@ -1502,358 +1706,123 @@ elif active_page == "📈  Investment":
         if sel_tm_broker != "All Brokers":
             st_df = st_df[st_df["Brokers"] == sel_tm_broker]
 
-        stock_pl_df = (
-            st_df.groupby(["stock_type", "stock"], as_index=False)["pl"]
-            .sum()
-        )
-        # Exclude exact 0 P&L rows so treemap blocks stay clean
-        stock_pl_df = stock_pl_df[stock_pl_df["pl"] != 0].copy()
+        row2_left, row2_right = st.columns([1.6, 1], gap="medium")
 
-        if not stock_pl_df.empty:
-            def fmt_pl(v):
-                return f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
+        # --- LEFT: Stock P&L Treemap ---
+        with row2_left:
+            stock_pl_df = st_df.groupby(["stock_type", "stock"], as_index=False)["pl"].sum()
+            stock_pl_df = stock_pl_df[stock_pl_df["pl"] != 0].copy()
 
-            # Compute total P&L per sector and format header label
-            sector_totals = stock_pl_df.groupby("stock_type")["pl"].transform("sum")
-            stock_pl_df["Sector_Label"] = [
-                f"{sec} ({fmt_pl(tot)})"
-                for sec, tot in zip(stock_pl_df["stock_type"], sector_totals)
-            ]
+            if not stock_pl_df.empty:
+                def fmt_pl(v):
+                    return f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
 
-            stock_pl_df["Abs_PL"] = stock_pl_df["pl"].abs()
-            stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(fmt_pl)
-            stock_pl_df["Status"] = stock_pl_df["pl"].apply(lambda v: "Profit" if v > 0 else "Loss")
-
-            max_abs = stock_pl_df["Abs_PL"].max()
-
-            fig_treemap = px.treemap(
-                stock_pl_df,
-                path=["Sector_Label", "stock"],
-                values="Abs_PL",
-                color="pl",
-                color_continuous_scale=[
-                    [0.0, "#E11D48"],   # Deep Red (Largest Loss)
-                    [0.45, "#FB7185"],  # Soft Coral Red (Small Loss)
-                    [0.5, "#262626"],   # Neutral Charcoal (Breakeven)
-                    [0.55, "#4ADE80"],  # Light Mint Green (Small Profit)
-                    [1.0, "#1DB954"],   # Vibrant Green (Largest Profit)
-                ],
-                range_color=[-max_abs, max_abs],
-                custom_data=["PL_Label", "Status", "Sector_Label"],
-            )
-
-            fig_treemap = style_fig(fig_treemap, height=460)
-
-            fig_treemap.update_traces(
-                texttemplate="<b>%{label}</b><br>%{customdata[0]}",
-                textposition="middle center",
-                textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
-                marker=dict(
-                    line=dict(color="#121212", width=2),
-                    pad=dict(t=24, l=3, r=3, b=3),
-                ),
-                pathbar=dict(visible=False),
-                root_color="rgba(0,0,0,0)",
-                hovertemplate=(
-                    "<b>%{label}</b><br>"
-                    "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
-                ),
-            )
-
-            fig_treemap.update_layout(
-                margin=dict(t=0, b=0, l=0, r=0),
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                coloraxis_showscale=False,
-            )
-
-            st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.info("No non-zero stock P&L records found for the selected broker.")
-
-    # ==========================================
-    # Dual-Axis Comparison: Portfolio Cumulative Return (%) vs. S&P 500 Price
-    # ==========================================
-    if not monthly_df.empty:
-        monthly_df.columns = monthly_df.columns.str.strip()
-        col_map = {c.lower().replace(" ", "_"): c for c in monthly_df.columns}
-
-        dep_col = col_map.get("deposit_sgd") or col_map.get("deposit(sgd)")
-        wd_col = col_map.get("withdraw_sgd") or col_map.get("withdraw(sgd)")
-        end_col = col_map.get("ending_total_assets")
-        prev_col = col_map.get("previous_month_assets")
-
-        # Prioritize 'S.P' (which has actual values) over empty 'SP500_Close'
-               # Prioritize 'S_P' (which has actual values) over empty 'SP500_Close'
-        sp_candidates = [col_map.get(k) for k in ["s_p", "s.p", "sp500", "sp500_close"] if col_map.get(k)]
-        sp_price_col = next(
-            (c for c in sp_candidates if pd.to_numeric(monthly_df[c], errors="coerce").notna().any()),
-            None,
-        )
-
-        if all(["month_year" in monthly_df.columns, dep_col, wd_col, end_col, prev_col, sp_price_col]):
-            perf_df = monthly_df.copy()
-            perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
-            for c in [dep_col, wd_col, end_col, prev_col, sp_price_col]:
-                perf_df[c] = pd.to_numeric(perf_df[c], errors="coerce")
-
-            perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
-            perf_df[sp_price_col] = perf_df[sp_price_col].ffill().bfill()
-            perf_df = perf_df.dropna(subset=[end_col, sp_price_col]).reset_index(drop=True)
-            perf_df[[dep_col, wd_col, prev_col]] = perf_df[[dep_col, wd_col, prev_col]].fillna(0.0)
-
-            if not perf_df.empty:
-                st.markdown(
-                    "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
-                    "My Portfolio Return (%) vs. S&P 500 Price"
-                    "</div>",
-                    unsafe_allow_html=True,
-                )
-
-                # 1. Recalculate Monthly Return directly from cash flows & assets
-                net_flow = perf_df[dep_col] - perf_df[wd_col]
-                monthly_pl = perf_df[end_col] - perf_df[prev_col] - net_flow
-
-                capital_base = perf_df.apply(
-                    lambda r: (r[dep_col] - r[wd_col])
-                    if r[prev_col] == 0
-                    else (r[prev_col] + 0.5 * (r[dep_col] - r[wd_col])),
-                    axis=1,
-                )
-                perf_df["calc_monthly_ret"] = (monthly_pl / capital_base.replace(0, pd.NA)).fillna(0.0)
-
-                # Compound and rebase so the first plotted month starts at exact 0.0%
-                cum_growth = (1 + perf_df["calc_monthly_ret"]).cumprod()
-                perf_df["Portfolio_Cum_Ret"] = (cum_growth / cum_growth.iloc[0] - 1) * 100
-
-                # 2. Align right-axis range so S&P 500's starting price sits at the exact same level as 0%
-                p_min, p_max = perf_df["Portfolio_Cum_Ret"].min(), perf_df["Portfolio_Cum_Ret"].max()
-                p_pad = max((p_max - p_min) * 0.1, 5.0)
-                y1_min, y1_max = p_min - p_pad, p_max + p_pad
-
-                sp_start = perf_df[sp_price_col].iloc[0]
-                y2_min = sp_start * (1 + y1_min / 100.0)
-                y2_max = sp_start * (1 + y1_max / 100.0)
-
-                # 3. Build Dual-Axis Chart
-                fig_bench = make_subplots(specs=[[{"secondary_y": True}]])
-
-                fig_bench.add_trace(
-                    go.Scatter(
-                        x=perf_df["month_year"],
-                        y=perf_df["Portfolio_Cum_Ret"],
-                        mode="lines+markers",
-                        name="My Portfolio Return (%)",
-                        line=dict(color="#1DB954", width=3),
-                        hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
-                    ),
-                    secondary_y=False,
-                )
-
-                fig_bench.add_trace(
-                    go.Scatter(
-                        x=perf_df["month_year"],
-                        y=perf_df[sp_price_col],
-                        mode="lines+markers",
-                        name="S&P 500 Price",
-                        line=dict(color="#60A5FA", width=2.5, dash="dot"),
-                        marker=dict(size=5),
-                        hovertemplate="$%{y:,.2f}<extra>S&P 500</extra>",
-                    ),
-                    secondary_y=True,
-                )
-
-                fig_bench.add_hline(y=0, line_width=1, line_dash="solid", line_color="rgba(255,255,255,0.2)", secondary_y=False)
-                fig_bench = style_fig(fig_bench, height=420)
-
-                fig_bench.update_yaxes(
-                    title_text="Portfolio Return (%)",
-                    ticksuffix="%",
-                    range=[y1_min, y1_max],
-                    secondary_y=False,
-                )
-                fig_bench.update_yaxes(
-                    title_text="S&P 500 Index Price",
-                    tickprefix="$",
-                    tickformat=",.0f",
-                    range=[y2_min, y2_max],
-                    showgrid=False,
-                    secondary_y=True,
-                )
-                fig_bench.update_layout(
-                    hovermode="x unified",
-                    margin=dict(t=20, b=20, l=10, r=10),
-                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-                )
-
-                st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.warning("No overlapping non-empty rows found for assets and S&P 500.")
-        else:
-            st.warning(f"Missing required columns. Found: {list(monthly_df.columns)}")
-
-    # ==========================================
-    # 1. Open Positions (Non-Zero Unrealized P&L)
-    # ==========================================
-    if not brokers_df.empty and "unrealized_p_l" in brokers_df.columns:
-        st.markdown(
-            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px;'>"
-            "Open Positions (Unrealized P&L)"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-
-        open_df = brokers_df.copy()
-        open_df["unrealized_p_l"] = pd.to_numeric(open_df["unrealized_p_l"], errors="coerce").fillna(0.0)
-        open_df = open_df[open_df["unrealized_p_l"].abs() > 1e-6].copy()
-
-        if not open_df.empty:
-            # Build clean contract/ticker label (handles both OPT and STK)
-            def format_contract(row):
-                ticker = str(row.get("stock", "")).strip().upper()
-                sec_type = str(row.get("security_type", "")).strip().upper()
-                if sec_type == "OPT":
-                    exp = str(row.get("expiration_date", "")).strip()
-                    opt = str(row.get("option_type", "")).strip().upper()
-                    strike = row.get("strike_price", "")
-                    strike_str = f"${float(strike):g}" if pd.notna(strike) and str(strike).strip() != "" else ""
-                    return f"{ticker} {exp} {strike_str} {opt}".strip()
-                return ticker
-
-            open_df["Position"] = open_df.apply(format_contract, axis=1)
-
-            # Summary KPIs for Open Positions
-            tot_unrealized = open_df["unrealized_p_l"].sum()
-            kpi1, kpi2 = st.columns(2)
-            kpi1.metric("Active Open Positions", f"{len(open_df)}")
-            kpi2.metric(
-                "Total Unrealized P&L",
-                f"{'+' if tot_unrealized >= 0 else '-'}${abs(tot_unrealized):,.2f}",
-            )
-
-            # Select & format display columns
-            display_cols = [
-                c for c in [
-                    "Brokers",
-                    "Position",
-                    "security_type",
-                    "stock_type",
-                    "order_qty",
-                    "average_price",
-                    "live_price",
-                    "unrealized_p_l",
+                sector_totals = stock_pl_df.groupby("stock_type")["pl"].transform("sum")
+                stock_pl_df["Sector_Label"] = [
+                    f"{sec} ({fmt_pl(tot)})"
+                    for sec, tot in zip(stock_pl_df["stock_type"], sector_totals)
                 ]
-                if c in open_df.columns
-            ]
 
-            table_df = open_df[display_cols].sort_values("unrealized_p_l", ascending=False).reset_index(drop=True)
-            table_df = table_df.rename(
-                columns={
-                    "Brokers": "Broker",
-                    "security_type": "Type",
-                    "stock_type": "Sector",
-                    "order_qty": "Qty",
-                    "average_price": "Avg Price",
-                    "live_price": "Live Price",
-                    "unrealized_p_l": "Unrealized P&L",
-                }
-            )
+                stock_pl_df["Abs_PL"] = stock_pl_df["pl"].abs()
+                stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(fmt_pl)
+                stock_pl_df["Status"] = stock_pl_df["pl"].apply(lambda v: "Profit" if v > 0 else "Loss")
 
-            def color_pl(val):
-                if isinstance(val, (int, float)):
-                    if val > 0:
-                        return "color: #1DB954; font-weight: 600;"
-                    elif val < 0:
-                        return "color: #FB7185; font-weight: 600;"
-                return ""
+                max_abs = stock_pl_df["Abs_PL"].max()
 
-            styled_open = (
-                table_df.style
-                .format(
-                    {
-                        "Qty": "{:,.2f}",
-                        "Avg Price": "${:,.2f}",
-                        "Live Price": "${:,.2f}",
-                        "Unrealized P&L": "${:+,.2f}",
-                    },
-                    na_rep="-",
+                fig_treemap = px.treemap(
+                    stock_pl_df,
+                    path=["Sector_Label", "stock"],
+                    values="Abs_PL",
+                    color="pl",
+                    color_continuous_scale=[
+                        [0.0, "#E11D48"],
+                        [0.45, "#FB7185"],
+                        [0.5, "#262626"],
+                        [0.55, "#4ADE80"],
+                        [1.0, "#1DB954"],
+                    ],
+                    range_color=[-max_abs, max_abs],
+                    custom_data=["PL_Label", "Status", "Sector_Label"],
                 )
-                .map(color_pl, subset=["Unrealized P&L"])
+
+                fig_treemap = style_fig(fig_treemap, height=450)
+
+                fig_treemap.update_traces(
+                    texttemplate="<b>%{label}</b><br>%{customdata[0]}",
+                    textposition="middle center",
+                    textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
+                    marker=dict(
+                        line=dict(color="#121212", width=2),
+                        pad=dict(t=24, l=3, r=3, b=3),
+                    ),
+                    pathbar=dict(visible=False),
+                    root_color="rgba(0,0,0,0)",
+                    hovertemplate=(
+                        "<b>%{label}</b><br>"
+                        "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
+                    ),
+                )
+
+                fig_treemap.update_layout(
+                    margin=dict(t=0, b=0, l=0, r=0),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    coloraxis_showscale=False,
+                )
+
+                st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
+            else:
+                st.info("No non-zero stock P&L records found for the selected broker.")
+
+        # --- RIGHT: Sector P&L Horizontal Bar Chart ---
+        with row2_right:
+            sector_bar_df = (
+                st_df.groupby("stock_type", as_index=False)["pl"]
+                .sum()
+                .rename(columns={"pl": "Sector_PL"})
             )
+            sector_bar_df = sector_bar_df[sector_bar_df["Sector_PL"] != 0].sort_values("Sector_PL", ascending=True)
 
-            st.dataframe(styled_open, use_container_width=True, hide_index=True)
-        else:
-            st.info("No open positions with non-zero unrealized P&L found.")
+            if not sector_bar_df.empty:
+                sector_bar_df["Color"] = sector_bar_df["Sector_PL"].apply(
+                    lambda v: "#1DB954" if v >= 0 else "#E11D48"
+                )
+                sector_bar_df["PL_Text"] = sector_bar_df["Sector_PL"].apply(
+                    lambda v: f"+${v:,.0f}" if v >= 0 else f"-${abs(v):,.0f}"
+                )
 
-    # ==========================================
-    # 2. Total P&L Across Each Security Type
-    # ==========================================
-    if not brokers_df.empty and {"security_type", "pl"}.issubset(brokers_df.columns):
-        st.markdown(
-            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px;'>"
-            "Total P&L by Security Type"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+                fig_sec_bar = go.Figure(
+                    go.Bar(
+                        x=sector_bar_df["Sector_PL"],
+                        y=sector_bar_df["stock_type"],
+                        orientation="h",
+                        marker_color=sector_bar_df["Color"],
+                        text=sector_bar_df["PL_Text"],
+                        textposition="outside",
+                        textfont=dict(color="#F5F5F5", size=12),
+                        hovertemplate="<b>%{y}</b><br>Sector P&L: %{text}<extra></extra>",
+                    )
+                )
 
-        sec_df = brokers_df.copy()
-        sec_df["security_type"] = (
-            sec_df["security_type"]
-            .fillna("Other")
-            .astype(str)
-            .str.strip()
-            .replace({"": "Other", "nan": "Other"})
-            .str.upper()
-        )
-        sec_df["pl"] = pd.to_numeric(sec_df["pl"], errors="coerce").fillna(0.0)
+                x_min = min(sector_bar_df["Sector_PL"].min(), 0)
+                x_max = max(sector_bar_df["Sector_PL"].max(), 0)
+                x_pad = max((x_max - x_min) * 0.28, 500)
 
-        sec_summary = (
-            sec_df.groupby("security_type", as_index=False)
-            .agg(
-                Total_PL=("pl", "sum"),
-                Trade_Count=("pl", "count"),
-            )
-            .sort_values("Total_PL", ascending=False)
-            .reset_index(drop=True)
-        )
+                fig_sec_bar.add_vline(x=0, line_width=1, line_color="rgba(255,255,255,0.2)")
+                fig_sec_bar = style_fig(fig_sec_bar, height=450)
+                fig_sec_bar.update_layout(
+                    title=dict(text="P&L by Sector", font=dict(size=15, color="#F5F5F5"), x=0, y=0.98),
+                    xaxis_title="Total P&L ($)",
+                    yaxis_title="",
+                    xaxis_tickprefix="$",
+                    xaxis_range=[
+                        x_min - (x_pad if x_min < 0 else 0),
+                        x_max + (x_pad if x_max > 0 else 0),
+                    ],
+                    margin=dict(t=35, b=10, l=10, r=15),
+                    showlegend=False,
+                )
 
-        sec_summary["Color"] = sec_summary["Total_PL"].apply(lambda v: "#1DB954" if v >= 0 else "#E11D48")
-        sec_summary["PL_Text"] = sec_summary["Total_PL"].apply(
-            lambda v: f"+${v:,.2f}" if v >= 0 else f"-${abs(v):,.2f}"
-        )
-
-        fig_sec = go.Figure(
-            go.Bar(
-                x=sec_summary["security_type"],
-                y=sec_summary["Total_PL"],
-                marker_color=sec_summary["Color"],
-                text=sec_summary["PL_Text"],
-                textposition="outside",
-                textfont=dict(color="#F5F5F5", size=13),
-                customdata=sec_summary["Trade_Count"],
-                hovertemplate=(
-                    "<b>%{x}</b><br>"
-                    "Total P&L: %{text}<br>"
-                    "Records: %{customdata}<extra></extra>"
-                ),
-            )
-        )
-
-        # Add generous top/bottom padding so outside bar labels never clip
-        y_min = min(sec_summary["Total_PL"].min(), 0)
-        y_max = max(sec_summary["Total_PL"].max(), 0)
-        pad = max((y_max - y_min) * 0.18, 100)
-
-        fig_sec.add_hline(y=0, line_width=1, line_color="rgba(255,255,255,0.2)")
-        fig_sec = style_fig(fig_sec, height=380)
-        fig_sec.update_layout(
-            xaxis_title="Security Type",
-            yaxis_title="Total P&L ($)",
-            yaxis_tickprefix="$",
-            yaxis_range=[y_min - (pad if y_min < 0 else 0), y_max + pad],
-            margin=dict(t=25, b=20, l=10, r=10),
-            showlegend=False,
-        )
-
-        st.plotly_chart(fig_sec, use_container_width=True, config={"displayModeBar": False})
-
+                st.plotly_chart(fig_sec_bar, use_container_width=True, config={"displayModeBar": False})
+            else:
+                st.info("No non-zero sector P&L records found.")
