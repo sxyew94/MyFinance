@@ -1586,20 +1586,9 @@ elif active_page == "📈  Investment":
     with row1_right:
         if not brokers_df.empty and "unrealized_p_l" in brokers_df.columns:
             st.markdown(
-                """
-                <style>
-                [data-testid="stDataFrame"],
-                [data-testid="stDataFrame"] > div,
-                [data-testid="stDataFrame"] iframe {
-                    border: none !important;
-                    box-shadow: none !important;
-                    background-color: transparent !important;
-                }
-                </style>
-                <div style='color:#F5F5F5; font-size:0.75rem; font-weight:700; margin-bottom: 8px;'>
-                Open Positions (Unrealized P&L)
-                </div>
-                """,
+                "<div style='color:#F5F5F5; font-size:0.5rem; font-weight:700; margin-bottom: 8px;'>"
+                "Open Positions (Unrealized P&L)"
+                "</div>",
                 unsafe_allow_html=True,
             )
 
@@ -1625,62 +1614,64 @@ elif active_page == "📈  Investment":
 
                 open_df["Position"] = open_df.apply(format_contract, axis=1)
 
-                tot_unrealized = open_df["unrealized_p_l"].sum()
-                st.metric(
-                    "Total Unrealized P&L",
-                    f"{'+' if tot_unrealized >= 0 else '-'}${abs(tot_unrealized):,.2f}",
-                )
-
-                display_cols = [
-                    c for c in [
-                        "Brokers",
-                        "Position",
-                        "order_qty",
-                        "average_price",
-                        "live_price",
-                        "unrealized_p_l",
-                    ]
-                    if c in open_df.columns
-                ]
-
-                table_df = open_df[display_cols].sort_values("unrealized_p_l", ascending=False).reset_index(drop=True)
                 for num_c in ["order_qty", "average_price", "live_price"]:
-                    if num_c in table_df.columns:
-                        table_df[num_c] = pd.to_numeric(table_df[num_c], errors="coerce")
+                    if num_c in open_df.columns:
+                        open_df[num_c] = pd.to_numeric(open_df[num_c], errors="coerce")
 
-                table_df = table_df.rename(
-                    columns={
-                        "Brokers": "Broker",
-                        "order_qty": "Qty",
-                        "average_price": "Avg",
-                        "live_price": "Live",
-                        "unrealized_p_l": "Unrealized P&L",
-                    }
-                )
+                open_df = open_df.sort_values("unrealized_p_l", ascending=False).reset_index(drop=True)
 
-                def color_pl(val):
-                    if isinstance(val, (int, float)):
-                        if val > 0:
-                            return "color: #1DB954; font-weight: 600;"
-                        elif val < 0:
-                            return "color: #FB7185; font-weight: 600;"
-                    return ""
+                tot_unrealized = open_df["unrealized_p_l"].sum()
+                tot_color = "#1DB954" if tot_unrealized >= 0 else "#FB7185"
+                tot_str = f"+${tot_unrealized:,.2f}" if tot_unrealized >= 0 else f"-${abs(tot_unrealized):,.2f}"
 
-                styled_open = (
-                    table_df.style
-                    .format(
-                        {
-                            "Qty": "{:,.2f}",
-                            "Avg": "${:,.2f}",
-                            "Live": "${:,.2f}",
-                            "Unrealized P&L": lambda v: f"+${v:,.2f}" if v >= 0 else f"-${abs(v):,.2f}",
-                        },
-                        na_rep="-",
+                # Build HTML rows inside the same dark card container
+                rows_html = []
+                for _, r in open_df.iterrows():
+                    broker = str(r.get("Brokers", "-")).strip()
+                    pos = r["Position"]
+                    qty = f"{r['order_qty']:,.0f}" if pd.notna(r.get("order_qty")) else "-"
+                    avg = f"${r['average_price']:,.2f}" if pd.notna(r.get("average_price")) else "-"
+                    live = f"${r['live_price']:,.2f}" if pd.notna(r.get("live_price")) else "-"
+                    pl_val = r["unrealized_p_l"]
+                    pl_color = "#1DB954" if pl_val >= 0 else "#FB7185"
+                    pl_str = f"+${pl_val:,.2f}" if pl_val >= 0 else f"-${abs(pl_val):,.2f}"
+
+                    rows_html.append(
+                        f"<tr style='border-bottom: 1px solid rgba(255,255,255,0.06);'>"
+                        f"<td style='padding: 8px 6px; color: #E5E5E5;'>{broker}</td>"
+                        f"<td style='padding: 8px 6px; color: #F5F5F5; font-weight: 600;'>{pos}</td>"
+                        f"<td style='padding: 8px 6px; color: #A3A3A3; text-align: right;'>{qty}</td>"
+                        f"<td style='padding: 8px 6px; color: #A3A3A3; text-align: right;'>{avg}</td>"
+                        f"<td style='padding: 8px 6px; color: #A3A3A3; text-align: right;'>{live}</td>"
+                        f"<td style='padding: 8px 6px; color: {pl_color}; font-weight: 600; text-align: right; white-space: nowrap;'>{pl_str}</td>"
+                        f"</tr>"
                     )
-                    .map(color_pl, subset=["Unrealized P&L"])
+
+                card_html = (
+                    f"<div style='background-color: #181818; border-radius: 12px; padding: 16px 18px; height: 430px; display: flex; flex-direction: column;'>"
+                    f"  <div style='margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);'>"
+                    f"    <div style='color: #A3A3A3; font-size: 0.85rem; margin-bottom: 2px;'>Total Unrealized P&L</div>"
+                    f"    <div style='color: {tot_color}; font-size: 2.1rem; font-weight: 700; line-height: 1.15;'>{tot_str}</div>"
+                    f"  </div>"
+                    f"  <div style='overflow-y: auto; flex: 1;'>"
+                    f"    <table style='width: 100%; border-collapse: collapse; font-size: 0.85rem;'>"
+                    f"      <thead>"
+                    f"        <tr style='color: #8E8E8E; font-size: 0.78rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1);'>"
+                    f"          <th style='padding: 6px;'>Broker</th>"
+                    f"          <th style='padding: 6px;'>Position</th>"
+                    f"          <th style='padding: 6px; text-align: right;'>Qty</th>"
+                    f"          <th style='padding: 6px; text-align: right;'>Avg</th>"
+                    f"          <th style='padding: 6px; text-align: right;'>Live</th>"
+                    f"          <th style='padding: 6px; text-align: right;'>Unrealized P&L</th>"
+                    f"        </tr>"
+                    f"      </thead>"
+                    f"      <tbody>{''.join(rows_html)}</tbody>"
+                    f"    </table>"
+                    f"  </div>"
+                    f"</div>"
                 )
 
-                st.dataframe(styled_open, height=355, use_container_width=True, hide_index=True)
+                st.markdown(card_html, unsafe_allow_html=True)
             else:
                 st.info("No open positions with non-zero unrealized P&L found.")
 
