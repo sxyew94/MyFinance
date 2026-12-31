@@ -92,14 +92,11 @@ st.markdown(
         height: 3px !important;
     }
 
-    /* Subtle Divider */
+     /* Subtle Divider */
     hr {
         border-color: #2A2A2A !important;
     }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+
     /* Left Sidebar Navigation Styling (Narrow + Pill Highlight, No Radio Circle) */
     section[data-testid="stSidebar"] {
         background-color: #161616 !important;
@@ -141,6 +138,10 @@ st.markdown(
         color: #1DB954 !important;
         font-weight: 700 !important;
     }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ==========================================
 # Load Data & Exclude Current Month Globally
