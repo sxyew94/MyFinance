@@ -615,16 +615,6 @@ elif active_page == "💸  Expense":
         this_year = pd.Timestamp.today().year
         default_yr_idx = exp_years.index(this_year) if this_year in exp_years else 0
 
-        # Header + Active Filter Indicator + Year Selector
-
-        with exp_reset_col:
-            if st.session_state["exp_sel_month"] or st.session_state["exp_sel_cat"]:
-                st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-                if st.button("Reset Filters", use_container_width=True):
-                    st.session_state["exp_sel_month"] = None
-                    st.session_state["exp_sel_cat"] = None
-                    st.rerun()
-
         with exp_yr_col:
             selected_exp_year = st.selectbox(
                 "Expense Year",
