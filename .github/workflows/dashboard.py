@@ -1029,7 +1029,7 @@ elif active_page == "💸  Expense":
             bar_col, metric_col = st.columns([1.45, 1.55])
             dynamic_h = max(440, len(cat_summary) * 32 + 90)
 
-              with bar_col:
+            with bar_col:
                 bar_colors = []
                 for i, c_row in cat_summary.iterrows():
                     if sel_cat:
