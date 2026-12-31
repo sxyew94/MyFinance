@@ -870,7 +870,7 @@ elif active_page == "💸  Expense":
             fig_seg = style_fig(fig_seg, height=265)
             fig_seg.update_layout(
                 showlegend=False,
-                margin=dict(t=55, b=10, l=20, r=20),
+                margin=dict(t=65, b=10, l=20, r=20),
                 annotations=[
                     dict(
                         text=f"<b>S${total_view_spend:,.0f}</b><br><span style='font-size:11px;color:#A3A3A3;'>Total</span>",
