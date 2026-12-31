@@ -1086,7 +1086,6 @@ combined_df = pd.concat([combined_df, crypto_formatted], ignore_index=True)
 
 combined_df['option_type'] = combined_df['option_type'].map({'PUT': 'P', 'CALL': 'C'})
 combined_df = combined_df.drop(columns=['fx_rate', 'total', 'order_amount'])
-combined_df.head()
 
 monthly_investment_summary["month_year"] = (
     pd.to_datetime(monthly_investment_summary["month_year"])
