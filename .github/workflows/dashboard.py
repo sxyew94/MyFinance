@@ -858,7 +858,7 @@ elif active_page == "💸  Expense":
                             marker=dict(color="#4ADE80", size=9),
                             text=annual_er["Actual_Expense_Ratio"].apply(lambda v: f"{v:.1%}"),
                             textposition="top center",
-                            textfont=dict(color="#F5F5F5", size=11, family="sans-serif"),
+                            textfont=dict(color="#F5F5F5", size=15, family="sans-serif"),
                             customdata=annual_er[["Total_Expense", "Total_Salary"]],
                             hovertemplate=(
                                 "Year %{x}<br>"
@@ -877,7 +877,7 @@ elif active_page == "💸  Expense":
                                 mode="lines+markers",
                                 name="Target Expense Ratio",
                                 line=dict(color="#F59E0B", width=2, dash="dash"),
-                                marker=dict(color="#F59E0B", size=12),
+                                marker=dict(color="#F59E0B", size=6),
                                 hovertemplate="Year %{x} Target Ratio: %{y:.1%}<extra></extra>",
                             )
                         )
