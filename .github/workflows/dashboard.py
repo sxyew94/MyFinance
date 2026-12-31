@@ -759,13 +759,15 @@ elif active_page == "💸  Expense":
         # ROW 1: Left Column (2 KPIs + Cumulative Line) | Right Column (Interactive Monthly Bar)
         # ==========================================
         r1_left, r1_right = st.columns([1.15, 2.35])
+
         with r1_left:
+            # 1. Avg Monthly Expense (borderless hero KPI)
             kpi_scope = f" • {sel_cat}" if sel_cat else ""
             avg_val_color = "#FB7185" if exp_diff > 0 else ("#1DB954" if exp_diff < 0 else "#F5F5F5")
 
             st.markdown(
                 f"""
-                <div style="padding: 8px 4px; margin-bottom: 14px;">
+                <div style="padding: 8px 4px; margin-bottom: 10px;">
                     <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 6px;">
                         Avg Monthly Expense ({selected_exp_year}{kpi_scope})
                     </div>
@@ -780,6 +782,7 @@ elif active_page == "💸  Expense":
                 unsafe_allow_html=True,
             )
 
+            # 2. Cumulative Budget Sparkline (no axes)
             if not yr_monthly_df.empty:
                 latest_cum = yr_monthly_df["Cum_Overspend"].iloc[-1]
                 latest_mo_label = yr_monthly_df["Month_Label"].iloc[-1]
@@ -802,7 +805,7 @@ elif active_page == "💸  Expense":
                         marker=dict(color=pt_colors, size=pt_sizes, line=dict(color="#181818", width=1.2)),
                         text=pt_labels,
                         textposition="top left",
-                        textfont=dict(color=latest_color, size=30, family="sans-serif"),
+                        textfont=dict(color=latest_color, size=24, family="sans-serif"),
                         customdata=yr_monthly_df["Monthly_Diff"],
                         hovertemplate="%{x}<br>Monthly Diff: S$%{customdata:+,.0f}<br>All-Time Cumulative: S$%{y:+,.0f}<extra></extra>",
                     )
@@ -810,21 +813,125 @@ elif active_page == "💸  Expense":
                 fig_cum_exp = style_fig(fig_cum_exp, height=195)
                 min_cum = min(yr_monthly_df["Cum_Overspend"].min(), 0)
                 max_cum = max(yr_monthly_df["Cum_Overspend"].max(), 0)
-                cum_pad = max((max_cum - min_cum) * 0.25, 200)
+                cum_pad = max((max_cum - min_cum) * 0.28, 200)
                 fig_cum_exp.update_layout(
                     title=dict(
                         text=f"Cumulative Budget ({latest_mo_label}: <span style='color:{latest_color};'>{latest_str}</span>)",
                         font=dict(size=14),
                     ),
-                    margin=dict(t=42, b=12, l=10, r=15),
+                    margin=dict(t=42, b=10, l=10, r=15),
                     xaxis=dict(visible=False),
                     yaxis=dict(visible=False, range=[min_cum - cum_pad, max_cum + cum_pad]),
                     showlegend=False,
                 )
                 st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False})
 
+            # 3. Needs vs. Wants × Fix vs. Variable Donut + Breakdown Notes Directly Below
+            curr_yr_view["Budget_Clean"] = curr_yr_view["Budget"].astype(str).str.strip().str.title()
+            curr_yr_view["Type_Clean"] = curr_yr_view["Type"].astype(str).str.strip().str.title()
+            curr_yr_view["Segment"] = curr_yr_view["Budget_Clean"] + " • " + curr_yr_view["Type_Clean"]
+
+            seg_summary = (
+                curr_yr_view.groupby("Segment", as_index=False)["Amount"]
+                .sum()
+                .sort_values("Amount", ascending=False)
+                .reset_index(drop=True)
+            )
+            total_view_spend = seg_summary["Amount"].sum()
+            seg_summary["Pct"] = (seg_summary["Amount"] / total_view_spend * 100) if total_view_spend > 0 else 0.0
+
+            seg_categories = {}
+            for seg_name, grp in curr_yr_view[curr_yr_view["Amount"] > 0].groupby("Segment"):
+                cats = grp.groupby("Category")["Amount"].sum().sort_values(ascending=False).index.tolist()
+                seg_categories[seg_name] = ", ".join(cats) if cats else "None"
+
+            seg_color_map = {
+                "Needs • Fix": "#1DB954",
+                "Needs • Variable": "#4ADE80",
+                "Wants • Fix": "#F59E0B",
+                "Wants • Variable": "#FB7185",
+            }
+
+            pie_scope = sel_mo if sel_mo else str(selected_exp_year)
+            fig_seg = px.pie(
+                seg_summary[seg_summary["Amount"] > 0],
+                names="Segment",
+                values="Amount",
+                hole=0.52,
+                title=f"Needs vs. Wants × Fix vs. Variable ({pie_scope})",
+                color="Segment",
+                color_discrete_map=seg_color_map,
+            )
+            fig_seg.update_traces(
+                textinfo="none",
+                marker=dict(line=dict(color="#181818", width=2)),
+                hovertemplate="%{label}: S$%{value:,.0f} (%{percent})<extra></extra>",
+            )
+            fig_seg = style_fig(fig_seg, height=265)
+            fig_seg.update_layout(
+                showlegend=False,
+                margin=dict(t=55, b=10, l=20, r=20),
+                annotations=[
+                    dict(
+                        text=f"<b>S${total_view_spend:,.0f}</b><br><span style='font-size:11px;color:#A3A3A3;'>Total</span>",
+                        x=0.5,
+                        y=0.5,
+                        font=dict(size=15, color="#F5F5F5"),
+                        showarrow=False,
+                    )
+                ],
+            )
+            st.plotly_chart(fig_seg, use_container_width=True, config={"displayModeBar": False})
+
+            for _, row in seg_summary.iterrows():
+                seg_label = row["Segment"]
+                pct_val = row["Pct"]
+                amt_val = row["Amount"]
+                dot_color = seg_color_map.get(seg_label, "#1DB954")
+                cat_list_str = seg_categories.get(seg_label, "No spend recorded")
+
+                st.markdown(
+                    f"""
+                    <div style="
+                        background-color: #181818;
+                        border: 1px solid #2A2A2A;
+                        border-radius: 10px;
+                        padding: 10px 14px;
+                        margin-top: 8px;
+                        display: flex;
+                        align-items: center;
+                        gap: 12px;
+                    ">
+                        <div style="
+                            min-width: 62px;
+                            text-align: center;
+                            border-left: 4px solid {dot_color};
+                            padding-left: 8px;
+                        ">
+                            <div style="color: #F5F5F5; font-size: 1.25rem; font-weight: 800; line-height: 1.1;">
+                                {pct_val:.0f}%
+                            </div>
+                            <div style="color: #A3A3A3; font-size: 0.75rem; margin-top: 2px;">
+                                S${amt_val:,.0f}
+                            </div>
+                        </div>
+                        <div>
+                            <div style="color: #F5F5F5; font-size: 0.9rem; font-weight: 700; margin-bottom: 2px;">
+                                {seg_label}
+                            </div>
+                            <div style="color: #A3A3A3; font-size: 0.78rem; line-height: 1.3;">
+                                {cat_list_str}
+                            </div>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
         with r1_right:
+            # 1. Monthly Expenses vs. Budget Limit Bar Chart
             if fig_mo_exp is not None:
+                fig_mo_exp.update_layout(height=360)
                 mo_event = st.plotly_chart(
                     fig_mo_exp,
                     use_container_width=True,
@@ -843,7 +950,8 @@ elif active_page == "💸  Expense":
                     st.session_state["exp_sel_month"] = new_mo
                     st.rerun()
 
-        st.write("")
+            # 2. Monthly Avg Spend by Category + YoY % Change Metrics Directly Below
+
 
         # ==========================================
         # ROW 2: Needs/Wants Pie + Notes Stacked Below (Same Width as Top KPIs)
