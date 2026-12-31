@@ -1544,76 +1544,93 @@ elif active_page == "📈  Investment":
         else:
             st.info("No non-zero stock P&L records found for the selected broker.")
 
-        # 2. Compute Monthly Time-Weighted Return (removes Deposit/Withdraw distortion)
-net_flow = df["Deposit_SGD"] - df["Withdraw_SGD"]
-denominator = df["previous_month_assets"] + 0.5 * net_flow
-df["monthly_ret"] = (
-    df["ending_total_assets"] - df["previous_month_assets"] - net_flow
-) / denominator.replace(0, pd.NA)
-df["monthly_ret"] = df["monthly_ret"].fillna(0.0)
+    # ==========================================
+    # Cumulative Return Comparison: Portfolio vs. S&P 500 & Nasdaq
+    # ==========================================
+    required_cols = {"month_year", "Deposit_SGD", "Withdraw_SGD", "ending_total_assets", "previous_month_assets"}
+    if not monthly_df.empty and required_cols.issubset(monthly_df.columns):
+        st.markdown(
+            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
+            "Cumulative Return: Portfolio vs. S&P 500 & Nasdaq"
+            "</div>",
+            unsafe_allow_html=True,
+        )
 
-# Cumulative return (%) starting at 0% before the first month
-df["Portfolio_Cum_Ret"] = ((1 + df["monthly_ret"]).cumprod() - 1) * 100
+        perf_df = monthly_df.copy()
+        perf_df["month_year"] = pd.to_datetime(perf_df["month_year"])
+        for col in ["Deposit_SGD", "Withdraw_SGD", "ending_total_assets", "previous_month_assets"]:
+            perf_df[col] = pd.to_numeric(perf_df[col], errors="coerce").fillna(0.0)
 
-# 3. Fetch S&P 500 (^GSPC) and Nasdaq (^IXIC) monthly closes for the same date range
-start_date = (df["month_year"].min() - pd.DateOffset(months=1)).strftime(
-    "%Y-%m-%d"
-)
-end_date = (df["month_year"].max() + pd.DateOffset(months=1)).strftime(
-    "%Y-%m-%d"
-)
+        perf_df = perf_df.sort_values("month_year").reset_index(drop=True)
 
-bench = yf.download(
-    ["^GSPC", "^IXIC"], start=start_date, end=end_date, interval="1mo"
-)["Close"]
-bench.index = pd.to_datetime(bench.index).to_period("M").to_timestamp()
-bench = bench.reindex(df["month_year"]).ffill()
+        # 1. Compute Monthly Time-Weighted Return (removes Deposit/Withdraw distortion)
+        net_flow = perf_df["Deposit_SGD"] - perf_df["Withdraw_SGD"]
+        denominator = perf_df["previous_month_assets"] + 0.5 * net_flow
+        perf_df["monthly_ret"] = (
+            perf_df["ending_total_assets"] - perf_df["previous_month_assets"] - net_flow
+        ) / denominator.replace(0, pd.NA)
+        perf_df["monthly_ret"] = perf_df["monthly_ret"].fillna(0.0)
 
-# Normalize benchmarks to start at 0% on your first portfolio month
-df["SP500_Cum_Ret"] = (bench["^GSPC"] / bench["^GSPC"].iloc[0] - 1) * 100
-df["Nasdaq_Cum_Ret"] = (bench["^IXIC"] / bench["^IXIC"].iloc[0] - 1) * 100
+        # Cumulative return (%)
+        perf_df["Portfolio_Cum_Ret"] = ((1 + perf_df["monthly_ret"]).cumprod() - 1) * 100
 
-# 4. Plot Comparison Line Chart
-fig = go.Figure()
+        # 2. Cached benchmark loader so Streamlit stays fast
+        @st.cache_data(ttl=86400)
+        def load_benchmarks(start_str, end_str):
+            raw = yf.download(["^GSPC", "^IXIC"], start=start_str, end=end_str, interval="1mo", progress=False)["Close"]
+            raw.index = pd.to_datetime(raw.index).to_period("M").to_timestamp()
+            return raw
 
-fig.add_trace(
-    go.Scatter(
-        x=df["month_year"],
-        y=df["Portfolio_Cum_Ret"],
-        mode="lines+markers",
-        name="My Portfolio (TWR)",
-        line=dict(color="#1DB954", width=3),
-    )
-)
-fig.add_trace(
-    go.Scatter(
-        x=df["month_year"],
-        y=df["SP500_Cum_Ret"],
-        mode="lines",
-        name="S&P 500",
-        line=dict(color="#60A5FA", width=2, dash="dot"),
-    )
-)
-fig.add_trace(
-    go.Scatter(
-        x=df["month_year"],
-        y=df["Nasdaq_Cum_Ret"],
-        mode="lines",
-        name="Nasdaq Composite",
-        line=dict(color="#F59E0B", width=2, dash="dash"),
-    )
-)
+        start_date = (perf_df["month_year"].min() - pd.DateOffset(months=1)).strftime("%Y-%m-%d")
+        end_date = (perf_df["month_year"].max() + pd.DateOffset(months=1)).strftime("%Y-%m-%d")
 
-fig.update_layout(
-    title="Cumulative Return: Portfolio vs. S&P 500 & Nasdaq",
-    yaxis_title="Cumulative Return (%)",
-    yaxis_ticksuffix="%",
-    hovermode="x unified",
-    template="plotly_dark",
-    paper_bgcolor="rgba(0,0,0,0)",
-    plot_bgcolor="rgba(0,0,0,0)",
-)
+        bench = load_benchmarks(start_date, end_date).reindex(perf_df["month_year"]).ffill().bfill()
 
-st.plotly_chart(fig, use_container_width=True)
+        # Normalize benchmarks to start at 0% on your first portfolio month
+        perf_df["SP500_Cum_Ret"] = (bench["^GSPC"] / bench["^GSPC"].iloc[0] - 1) * 100
+        perf_df["Nasdaq_Cum_Ret"] = (bench["^IXIC"] / bench["^IXIC"].iloc[0] - 1) * 100
 
+        # 3. Plot Comparison Line Chart
+        fig_bench = go.Figure()
+
+        fig_bench.add_trace(
+            go.Scatter(
+                x=perf_df["month_year"],
+                y=perf_df["Portfolio_Cum_Ret"],
+                mode="lines+markers",
+                name="My Portfolio (TWR)",
+                line=dict(color="#1DB954", width=3),
+                hovertemplate="%{y:+.2f}%<extra>My Portfolio</extra>",
+            )
+        )
+        fig_bench.add_trace(
+            go.Scatter(
+                x=perf_df["month_year"],
+                y=perf_df["SP500_Cum_Ret"],
+                mode="lines",
+                name="S&P 500",
+                line=dict(color="#60A5FA", width=2, dash="dot"),
+                hovertemplate="%{y:+.2f}%<extra>S&P 500</extra>",
+            )
+        )
+        fig_bench.add_trace(
+            go.Scatter(
+                x=perf_df["month_year"],
+                y=perf_df["Nasdaq_Cum_Ret"],
+                mode="lines",
+                name="Nasdaq Composite",
+                line=dict(color="#F59E0B", width=2, dash="dash"),
+                hovertemplate="%{y:+.2f}%<extra>Nasdaq</extra>",
+            )
+        )
+
+        fig_bench = style_fig(fig_bench, height=400)
+        fig_bench.update_layout(
+            yaxis_title="Cumulative Return (%)",
+            yaxis_ticksuffix="%",
+            hovermode="x unified",
+            margin=dict(t=20, b=20, l=10, r=10),
+        )
+
+        st.plotly_chart(fig_bench, use_container_width=True, config={"displayModeBar": False})
 
