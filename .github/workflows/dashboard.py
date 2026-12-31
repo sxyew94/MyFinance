@@ -1676,7 +1676,7 @@ elif active_page == "📈  Investment":
                 st.info("No open positions with non-zero unrealized P&L found.")
 
     # ==========================================
-    # ROW 2: Stock P&L Treemap (Left) | Sector P&L Horizontal Bar Chart (Right)
+    # ROW 2: Security Type Metrics + Full-Width Stock P&L Treemap
     # ==========================================
     if not brokers_df.empty and {"stock", "pl"}.issubset(brokers_df.columns):
         st_df = brokers_df.copy()
@@ -1690,6 +1690,16 @@ elif active_page == "📈  Investment":
             if "stock_type" in st_df.columns
             else "All"
         )
+        st_df["security_type"] = (
+            st_df["security_type"]
+            .fillna("Other")
+            .astype(str)
+            .str.strip()
+            .replace({"": "Other", "nan": "Other"})
+            .str.upper()
+            if "security_type" in st_df.columns
+            else "ALL"
+        )
         st_df["Brokers"] = (
             st_df["Brokers"].fillna("Unknown").astype(str).str.strip()
             if "Brokers" in st_df.columns
@@ -1697,12 +1707,12 @@ elif active_page == "📈  Investment":
         )
         st_df["pl"] = pd.to_numeric(st_df["pl"], errors="coerce").fillna(0.0)
 
-        # Shared Broker Filter above Row 2 (applies to both Treemap & Sector Bar Chart)
+        # Header + Broker Filter
         tm_head_col, tm_filter_col = st.columns([3, 1])
         with tm_head_col:
             st.markdown(
                 "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 18px;'>"
-                "Total P&L Breakdown by Stock & Sector"
+                "Total P&L by Stock & Security Type"
                 "</div>",
                 unsafe_allow_html=True,
             )
@@ -1713,123 +1723,93 @@ elif active_page == "📈  Investment":
         if sel_tm_broker != "All Brokers":
             st_df = st_df[st_df["Brokers"] == sel_tm_broker]
 
-        row2_left, row2_right = st.columns([1.6, 1], gap="medium")
+        # --- Security Type Metric Cards Above Treemap ---
+        sec_type_df = (
+            st_df.groupby("security_type", as_index=False)["pl"]
+            .sum()
+            .rename(columns={"pl": "Type_PL"})
+        )
+        sec_type_df = sec_type_df[sec_type_df["Type_PL"] != 0].sort_values("Type_PL", ascending=False).reset_index(drop=True)
 
-        # --- LEFT: Stock P&L Treemap ---
-        with row2_left:
-            stock_pl_df = st_df.groupby(["stock_type", "stock"], as_index=False)["pl"].sum()
-            stock_pl_df = stock_pl_df[stock_pl_df["pl"] != 0].copy()
+        if not sec_type_df.empty:
+            metric_cols = st.columns(len(sec_type_df))
+            for idx, row in sec_type_df.iterrows():
+                sec_name = row["security_type"]
+                val = row["Type_PL"]
+                val_color = "#1DB954" if val >= 0 else "#FB7185"
+                val_str = f"+${val:,.2f}" if val >= 0 else f"-${abs(val):,.2f}"
 
-            if not stock_pl_df.empty:
-                def fmt_pl(v):
-                    return f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
-
-                sector_totals = stock_pl_df.groupby("stock_type")["pl"].transform("sum")
-                stock_pl_df["Sector_Label"] = [
-                    f"{sec} ({fmt_pl(tot)})"
-                    for sec, tot in zip(stock_pl_df["stock_type"], sector_totals)
-                ]
-
-                stock_pl_df["Abs_PL"] = stock_pl_df["pl"].abs()
-                stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(fmt_pl)
-                stock_pl_df["Status"] = stock_pl_df["pl"].apply(lambda v: "Profit" if v > 0 else "Loss")
-
-                max_abs = stock_pl_df["Abs_PL"].max()
-
-                fig_treemap = px.treemap(
-                    stock_pl_df,
-                    path=["Sector_Label", "stock"],
-                    values="Abs_PL",
-                    color="pl",
-                    color_continuous_scale=[
-                        [0.0, "#E11D48"],
-                        [0.45, "#FB7185"],
-                        [0.5, "#262626"],
-                        [0.55, "#4ADE80"],
-                        [1.0, "#1DB954"],
-                    ],
-                    range_color=[-max_abs, max_abs],
-                    custom_data=["PL_Label", "Status", "Sector_Label"],
-                )
-
-                fig_treemap = style_fig(fig_treemap, height=450)
-
-                fig_treemap.update_traces(
-                    texttemplate="<b>%{label}</b><br>%{customdata[0]}",
-                    textposition="middle center",
-                    textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
-                    marker=dict(
-                        line=dict(color="#121212", width=2),
-                        pad=dict(t=24, l=3, r=3, b=3),
-                    ),
-                    pathbar=dict(visible=False),
-                    root_color="rgba(0,0,0,0)",
-                    hovertemplate=(
-                        "<b>%{label}</b><br>"
-                        "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
-                    ),
-                )
-
-                fig_treemap.update_layout(
-                    margin=dict(t=0, b=0, l=0, r=0),
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                    coloraxis_showscale=False,
-                )
-
-                st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.info("No non-zero stock P&L records found for the selected broker.")
-
-        # --- RIGHT: Sector P&L Horizontal Bar Chart ---
-        with row2_right:
-            sector_bar_df = (
-                st_df.groupby("stock_type", as_index=False)["pl"]
-                .sum()
-                .rename(columns={"pl": "Sector_PL"})
-            )
-            sector_bar_df = sector_bar_df[sector_bar_df["Sector_PL"] != 0].sort_values("Sector_PL", ascending=True)
-
-            if not sector_bar_df.empty:
-                sector_bar_df["Color"] = sector_bar_df["Sector_PL"].apply(
-                    lambda v: "#1DB954" if v >= 0 else "#E11D48"
-                )
-                sector_bar_df["PL_Text"] = sector_bar_df["Sector_PL"].apply(
-                    lambda v: f"+${v:,.0f}" if v >= 0 else f"-${abs(v):,.0f}"
-                )
-
-                fig_sec_bar = go.Figure(
-                    go.Bar(
-                        x=sector_bar_df["Sector_PL"],
-                        y=sector_bar_df["stock_type"],
-                        orientation="h",
-                        marker_color=sector_bar_df["Color"],
-                        text=sector_bar_df["PL_Text"],
-                        textposition="outside",
-                        textfont=dict(color="#F5F5F5", size=12),
-                        hovertemplate="<b>%{y}</b><br>Sector P&L: %{text}<extra></extra>",
+                with metric_cols[idx]:
+                    st.markdown(
+                        f"<div style='background-color: #181818; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px;'>"
+                        f"  <div style='color: #A3A3A3; font-size: 0.82rem; margin-bottom: 2px;'>{sec_name} P&L</div>"
+                        f"  <div style='color: {val_color}; font-size: 1.55rem; font-weight: 700;'>{val_str}</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
                     )
-                )
 
-                x_min = min(sector_bar_df["Sector_PL"].min(), 0)
-                x_max = max(sector_bar_df["Sector_PL"].max(), 0)
-                x_pad = max((x_max - x_min) * 0.28, 500)
+        # --- Full-Width Stock P&L Treemap ---
+        stock_pl_df = st_df.groupby(["stock_type", "stock"], as_index=False)["pl"].sum()
+        stock_pl_df = stock_pl_df[stock_pl_df["pl"] != 0].copy()
 
-                fig_sec_bar.add_vline(x=0, line_width=1, line_color="rgba(255,255,255,0.2)")
-                fig_sec_bar = style_fig(fig_sec_bar, height=450)
-                fig_sec_bar.update_layout(
-                    title=dict(text="P&L by Sector", font=dict(size=15, color="#F5F5F5"), x=0, y=0.98),
-                    xaxis_title="Total P&L ($)",
-                    yaxis_title="",
-                    xaxis_tickprefix="$",
-                    xaxis_range=[
-                        x_min - (x_pad if x_min < 0 else 0),
-                        x_max + (x_pad if x_max > 0 else 0),
-                    ],
-                    margin=dict(t=35, b=10, l=10, r=15),
-                    showlegend=False,
-                )
+        if not stock_pl_df.empty:
+            def fmt_pl(v):
+                return f"+${v:,.0f}" if v > 0 else f"-${abs(v):,.0f}"
 
-                st.plotly_chart(fig_sec_bar, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.info("No non-zero sector P&L records found.")
+            sector_totals = stock_pl_df.groupby("stock_type")["pl"].transform("sum")
+            stock_pl_df["Sector_Label"] = [
+                f"{sec} ({fmt_pl(tot)})"
+                for sec, tot in zip(stock_pl_df["stock_type"], sector_totals)
+            ]
+
+            stock_pl_df["Abs_PL"] = stock_pl_df["pl"].abs()
+            stock_pl_df["PL_Label"] = stock_pl_df["pl"].apply(fmt_pl)
+            stock_pl_df["Status"] = stock_pl_df["pl"].apply(lambda v: "Profit" if v > 0 else "Loss")
+
+            max_abs = stock_pl_df["Abs_PL"].max()
+
+            fig_treemap = px.treemap(
+                stock_pl_df,
+                path=["Sector_Label", "stock"],
+                values="Abs_PL",
+                color="pl",
+                color_continuous_scale=[
+                    [0.0, "#E11D48"],
+                    [0.45, "#FB7185"],
+                    [0.5, "#262626"],
+                    [0.55, "#4ADE80"],
+                    [1.0, "#1DB954"],
+                ],
+                range_color=[-max_abs, max_abs],
+                custom_data=["PL_Label", "Status", "Sector_Label"],
+            )
+
+            fig_treemap = style_fig(fig_treemap, height=480)
+
+            fig_treemap.update_traces(
+                texttemplate="<b>%{label}</b><br>%{customdata[0]}",
+                textposition="middle center",
+                textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
+                marker=dict(
+                    line=dict(color="#121212", width=2),
+                    pad=dict(t=24, l=3, r=3, b=3),
+                ),
+                pathbar=dict(visible=False),
+                root_color="rgba(0,0,0,0)",
+                hovertemplate=(
+                    "<b>%{label}</b><br>"
+                    "Total P&L: %{customdata[0]} (%{customdata[1]})<extra></extra>"
+                ),
+            )
+
+            fig_treemap.update_layout(
+                margin=dict(t=0, b=0, l=0, r=0),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                coloraxis_showscale=False,
+            )
+
+            st.plotly_chart(fig_treemap, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No non-zero stock P&L records found for the selected broker.")
+
