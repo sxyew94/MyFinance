@@ -590,7 +590,16 @@ if active_page == "📊  Overview":
 
 
 
+
 elif active_page == "💸  Expense":
+    st.markdown(
+        """
+        <div style="padding-top: 4px; padding-bottom: 12px;">
+            <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
+                Expense
+        """,
+        unsafe_allow_html=True,
+    )    
     if expense_df.empty:
         st.warning("No expense data found in data/processed/gsheet_expense.csv.")
     else:
@@ -607,17 +616,6 @@ elif active_page == "💸  Expense":
         default_yr_idx = exp_years.index(this_year) if this_year in exp_years else 0
 
         # Header + Active Filter Indicator + Year Selector
-        
-        exp_head_col, exp_reset_col, exp_yr_col = st.columns([2.4, 0.8, 0.8])
-        with exp_head_col:
-            st.subheader("Expense Analysis")
-            active_tags = []
-            if st.session_state["exp_sel_month"]:
-                active_tags.append(f"Month: **{st.session_state['exp_sel_month']}**")
-            if st.session_state["exp_sel_cat"]:
-                active_tags.append(f"Category: **{st.session_state['exp_sel_cat']}**")
-            if active_tags:
-                st.caption("Filtered by " + " • ".join(active_tags) + " (double-click chart or click Reset)")
 
         with exp_reset_col:
             if st.session_state["exp_sel_month"] or st.session_state["exp_sel_cat"]:
@@ -1266,10 +1264,6 @@ elif active_page == "📈  Investment":
         <div style="padding-top: 4px; padding-bottom: 12px;">
             <div style="color: #F5F5F5; font-size: 2.6rem; font-weight: 800; line-height: 1.15;">
                 Investment
-            </div>
-            <div style="color: #A3A3A3; font-size: 0.95rem; font-weight: 400; margin-top: 6px;">
-                Portfolio performance, broker allocation, and YTD P&L
-            </div>
         </div>
         """,
         unsafe_allow_html=True,
