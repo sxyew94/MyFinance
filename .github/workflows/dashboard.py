@@ -1194,7 +1194,7 @@ elif active_page == "💸  Expense":
                 else:
                     st.info(f"No {selected_exp_year - 1} expense data available to calculate category % change.")
 
-with tab3:
+elif active_page == "🏦  CPF":
     if cpf_breakdown_df.empty and cpf_cum_df.empty:
         st.warning("No CPF data found in data/processed/summary.csv or grouped_monthly.csv.")
     else:
