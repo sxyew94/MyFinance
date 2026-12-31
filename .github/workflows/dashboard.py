@@ -1126,68 +1126,14 @@ elif active_page == "💸  Expense":
                     st.session_state["exp_sel_cat"] = new_cat
                     st.rerun()
 
-                # Green vertical benchmark line on each bar for last year's monthly average
-                if prev_months_count > 0:
-                    shapes = []
-                    for idx, r in cat_summary.iterrows():
-                        p_val = r["Prev_Avg"]
-                        if p_val > 0:
-                            shapes.append(
-                                dict(
-                                    type="line",
-                                    xref="x",
-                                    yref="y",
-                                    x0=p_val,
-                                    x1=p_val,
-                                    y0=idx - 0.36,
-                                    y1=idx + 0.36,
-                                    line=dict(color="#4ADE80", width=3),
-                                )
-                            )
-                fig_cat = style_fig(fig_cat, height=dynamic_h)
-                max_bar_x = cat_summary["Avg_Amount"].max() if not cat_summary.empty else 100
-                max_prev_x = cat_summary["Prev_Avg"].max() if not cat_summary.empty else 0
-                max_cat_x = max(max_bar_x, max_prev_x, 100)
-
-                cat_title_scope = sel_mo if sel_mo else f"{selected_exp_year} • {cat_divisor} Mos"
-                fig_cat.update_layout(
-                    title=f"Monthly Avg Spend by Category ({cat_title_scope})",
-                    xaxis_title="Monthly Avg Spend (SGD)",
-                    yaxis_title="",
-                    showlegend=(prev_months_count > 0),
-                    legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0),
-                    margin=dict(t=65, b=35, l=10, r=55),
-                    xaxis=dict(tickprefix="S$", tickformat=",.0f", range=[0, max_cat_x * 1.24]),
-                    yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11)),
-                )
-
-                cat_event = st.plotly_chart(
-                    fig_cat,
-                    use_container_width=True,
-                    config={"displayModeBar": False},
-                    on_select="rerun",
-                    selection_mode="points",
-                    key="cat_exp_chart",
-                )
-                clicked_cats = (
-                    [pt["y"] for pt in cat_event.selection.points]
-                    if cat_event and cat_event.selection.points
-                    else []
-                )
-                new_cat = clicked_cats[0] if clicked_cats else None
-                if new_cat != st.session_state["exp_sel_cat"]:
-                    st.session_state["exp_sel_cat"] = new_cat
-                    st.rerun()
-
             with metric_col:
-
                 if prev_months_count > 0 and yoy_lookup:
-
-                    new_cat = clicked_cats[0] if clicked_cats else None
-                if new_cat != st.session_state["exp_sel_cat"]:
-                    st.session_state["exp_sel_cat"] = new_cat
-                    st.rerun()
-
+                    st.markdown(
+                        f"<div style='color:#A3A3A3; font-size:0.9rem; font-weight:600; margin: 8px 0 12px 4px;'>"
+                        f"Monthly Avg Spend % Change vs. {selected_exp_year - 1}"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
                     pos_items = []
                     neg_items = []
                     for c_name, (pct_val, label_str, c_avg, p_avg) in yoy_lookup.items():
