@@ -1035,7 +1035,7 @@ elif active_page == "💸  Expense":
                         text=cat_summary["Avg_Amount"].apply(lambda v: f"S${v:,.0f}"),
                         textposition="outside",
                         cliponaxis=False,
-                        textfont=dict(color="#F5F5F5", size=10),
+                        textfont=dict(color="#F5F5F5", size=15),
                         customdata=cat_summary["Prev_Avg"],
                         hovertemplate=(
                             "%{x}<br>"
