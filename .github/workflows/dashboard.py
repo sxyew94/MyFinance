@@ -259,9 +259,6 @@ def load_data():
         else:
             brokers_df[col] = 0.0
 
-    # Keep your original return statement from load_data() here!
-    return monthly_df, cpf_breakdown_df, expense_df, salary_df, er_df, inv_summary_df, cpf_cum_df, brokers_df
-
     # Exclude current in-progress month from Overview Asset KPIs
     monthly_df = (
         monthly_df[monthly_df["month_year"] < current_month_start]
