@@ -962,20 +962,23 @@ elif active_page == "💸  Expense":
                 )
 
         # ==========================================
-        # ROW 3: Interactive Category Horizontal Bar (Left) + Split YoY Metrics (Right)
+        # ROW 3: Interactive Category Monthly Avg Bar + Last Year Green Benchmark Line
         # ==========================================
-        cat_base_df = (
-            curr_yr_all[curr_yr_all["month_year"].dt.strftime("%b %Y") == sel_mo]
-            if sel_mo
-            else curr_yr_all
-        )
+        if sel_mo:
+            cat_base_df = curr_yr_all[curr_yr_all["month_year"].dt.strftime("%b %Y") == sel_mo].copy()
+            cat_divisor = 1
+        else:
+            cat_base_df = curr_yr_all[curr_yr_all["month_year"] < current_month_start].copy()
+            cat_divisor = max(cat_base_df["month_year"].nunique(), 1)
+
         cat_summary = (
             cat_base_df.groupby("Category", as_index=False)["Amount"]
             .sum()
-            .sort_values("Amount", ascending=False)
+            .assign(Avg_Amount=lambda d: d["Amount"] / cat_divisor)
+            .sort_values("Avg_Amount", ascending=False)
             .reset_index(drop=True)
         )
-        cat_summary = cat_summary[cat_summary["Amount"] > 0].reset_index(drop=True)
+        cat_summary = cat_summary[cat_summary["Avg_Amount"] > 0].reset_index(drop=True)
 
         yoy_lookup = {}
         if prev_months_count > 0:
@@ -1026,7 +1029,7 @@ elif active_page == "💸  Expense":
             bar_col, metric_col = st.columns([1.45, 1.55])
             dynamic_h = max(440, len(cat_summary) * 32 + 90)
 
-            with bar_col:
+  with bar_col:
                 bar_colors = []
                 for i, c_row in cat_summary.iterrows():
                     if sel_cat:
