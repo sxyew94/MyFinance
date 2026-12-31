@@ -262,28 +262,6 @@ def load_data():
     # Keep your original return statement from load_data() here!
     return monthly_df, cpf_breakdown_df, expense_df, salary_df, er_df, inv_summary_df, cpf_cum_df, brokers_df
 
-
-@st.cache_data(ttl=86400)
-def load_benchmarks():
-    result = {}
-    stooq_map = {"^GSPC": "^spx", "^IXIC": "^ndq"}
-
-    for label, sym in stooq_map.items():
-        url = f"https://stooq.com{sym}&i=m"
-        try:
-            s_df = pd.read_csv(url, storage_options={"User-Agent": "Mozilla/5.0"})
-            if {"Date", "Close"}.issubset(s_df.columns):
-                s_df["Date"] = pd.to_datetime(s_df["Date"]).dt.to_period("M").dt.to_timestamp()
-                s = s_df.set_index("Date")["Close"].dropna().groupby(level=0).last()
-                result[label] = s
-            else:
-                result[label] = pd.Series(dtype=float)
-        except Exception:
-            result[label] = pd.Series(dtype=float)
-
-    return pd.DataFrame(result)
-
-
     # Exclude current in-progress month from Overview Asset KPIs
     monthly_df = (
         monthly_df[monthly_df["month_year"] < current_month_start]
@@ -355,7 +333,30 @@ def load_benchmarks():
 
     return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df
 
+
+@st.cache_data(ttl=86400)
+def load_benchmarks():
+    result = {}
+    stooq_map = {"^GSPC": "%5Espx", "^IXIC": "%5Endq"}
+
+    for label, sym in stooq_map.items():
+        url = f"https://stooq.com{sym}&i=m"
+        try:
+            s_df = pd.read_csv(url, storage_options={"User-Agent": "Mozilla/5.0"})
+            if {"Date", "Close"}.issubset(s_df.columns):
+                s_df["Date"] = pd.to_datetime(s_df["Date"]).dt.to_period("M").dt.to_timestamp()
+                s = s_df.set_index("Date")["Close"].dropna().groupby(level=0).last()
+                result[label] = s
+            else:
+                result[label] = pd.Series(dtype=float)
+        except Exception:
+            result[label] = pd.Series(dtype=float)
+
+    return pd.DataFrame(result)
+
+
 monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df = load_data()
+
 
 if monthly_df.empty:
     st.warning("No completed historical month data found.")
