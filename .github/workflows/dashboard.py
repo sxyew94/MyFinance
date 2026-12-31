@@ -1544,4 +1544,76 @@ elif active_page == "📈  Investment":
         else:
             st.info("No non-zero stock P&L records found for the selected broker.")
 
+        # 2. Compute Monthly Time-Weighted Return (removes Deposit/Withdraw distortion)
+net_flow = df["Deposit_SGD"] - df["Withdraw_SGD"]
+denominator = df["previous_month_assets"] + 0.5 * net_flow
+df["monthly_ret"] = (
+    df["ending_total_assets"] - df["previous_month_assets"] - net_flow
+) / denominator.replace(0, pd.NA)
+df["monthly_ret"] = df["monthly_ret"].fillna(0.0)
+
+# Cumulative return (%) starting at 0% before the first month
+df["Portfolio_Cum_Ret"] = ((1 + df["monthly_ret"]).cumprod() - 1) * 100
+
+# 3. Fetch S&P 500 (^GSPC) and Nasdaq (^IXIC) monthly closes for the same date range
+start_date = (df["month_year"].min() - pd.DateOffset(months=1)).strftime(
+    "%Y-%m-%d"
+)
+end_date = (df["month_year"].max() + pd.DateOffset(months=1)).strftime(
+    "%Y-%m-%d"
+)
+
+bench = yf.download(
+    ["^GSPC", "^IXIC"], start=start_date, end=end_date, interval="1mo"
+)["Close"]
+bench.index = pd.to_datetime(bench.index).to_period("M").to_timestamp()
+bench = bench.reindex(df["month_year"]).ffill()
+
+# Normalize benchmarks to start at 0% on your first portfolio month
+df["SP500_Cum_Ret"] = (bench["^GSPC"] / bench["^GSPC"].iloc[0] - 1) * 100
+df["Nasdaq_Cum_Ret"] = (bench["^IXIC"] / bench["^IXIC"].iloc[0] - 1) * 100
+
+# 4. Plot Comparison Line Chart
+fig = go.Figure()
+
+fig.add_trace(
+    go.Scatter(
+        x=df["month_year"],
+        y=df["Portfolio_Cum_Ret"],
+        mode="lines+markers",
+        name="My Portfolio (TWR)",
+        line=dict(color="#1DB954", width=3),
+    )
+)
+fig.add_trace(
+    go.Scatter(
+        x=df["month_year"],
+        y=df["SP500_Cum_Ret"],
+        mode="lines",
+        name="S&P 500",
+        line=dict(color="#60A5FA", width=2, dash="dot"),
+    )
+)
+fig.add_trace(
+    go.Scatter(
+        x=df["month_year"],
+        y=df["Nasdaq_Cum_Ret"],
+        mode="lines",
+        name="Nasdaq Composite",
+        line=dict(color="#F59E0B", width=2, dash="dash"),
+    )
+)
+
+fig.update_layout(
+    title="Cumulative Return: Portfolio vs. S&P 500 & Nasdaq",
+    yaxis_title="Cumulative Return (%)",
+    yaxis_ticksuffix="%",
+    hovermode="x unified",
+    template="plotly_dark",
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+)
+
+st.plotly_chart(fig, use_container_width=True)
+
 
