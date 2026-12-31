@@ -100,7 +100,39 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+# ==========================================
+# Left Sidebar Menu
+# ==========================================
+with st.sidebar:
+    st.markdown(
+        """
+        <div style="padding: 6px 4px 18px 4px; border-bottom: 1px solid #2A2A2A; margin-bottom: 16px;">
+            <div style="font-size: 1.65rem; font-weight: 800; font-style: italic; letter-spacing: -0.5px;">
+                <span style="color: #F5F5F5;">XY</span><span style="color: #1DB954;">Finance</span>
+            </div>
+            <div style="color: #A3A3A3; font-size: 0.78rem; margin-top: 2px;">
+                Personal Wealth Tracker
+            </div>
+        </div>
+        <div style="color: #737373; font-size: 0.72rem; font-weight: 700; letter-spacing: 1px; margin-bottom: 8px; padding-left: 6px;">
+            MENU
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
+    active_page = st.radio(
+        "Navigation",
+        options=[
+            "📊  Overview",
+            "💸  Expense",
+            "📈  Investment",
+            "🏦  CPF",
+            "📋  Key Metrics",
+        ],
+        label_visibility="collapsed",
+    )
+    
 def style_fig(fig, height=340):
     fig.update_layout(
         paper_bgcolor="#181818",
