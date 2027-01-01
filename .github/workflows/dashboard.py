@@ -1868,7 +1868,7 @@ elif active_page == "📈  Investment":
         else:
             st.info("No non-zero stock P&L records found for the selected filters.")
 
-    # ==========================================
+     # ==========================================
     # Option Transactions Table (Left) | Monthly Cumulative OPT + P/C Pie (Right)
     # ==========================================
     if not brokers_df.empty and {"security_type", "pl"}.issubset(brokers_df.columns):
@@ -1889,14 +1889,18 @@ elif active_page == "📈  Investment":
             if mask_exp_na.any():
                 opt_df.loc[mask_exp_na, "exp_dt"] = pd.to_datetime(opt_df.loc[mask_exp_na, "exp_str"], errors="coerce")
 
-            # Group strictly by actual fill_time (ignore blank fill_time summary rows)
-            fill_raw = opt_df["fill_time"].fillna("").astype(str).str.strip() if "fill_time" in opt_df.columns else pd.Series("", index=opt_df.index)
+            # Parse fill_time strictly (ignore blank fill_time summary rows)
+            fill_raw = (
+                opt_df["fill_time"].fillna("").astype(str).str.strip()
+                if "fill_time" in opt_df.columns
+                else pd.Series("", index=opt_df.index)
+            )
             opt_df["fill_dt"] = pd.to_datetime(fill_raw, format="%d %b %y", errors="coerce")
             mask_f_na = opt_df["fill_dt"].isna() & (fill_raw != "")
             if mask_f_na.any():
                 opt_df.loc[mask_f_na, "fill_dt"] = pd.to_datetime(fill_raw.loc[mask_f_na], errors="coerce")
 
-            # Keep only actual option trades (valid Put/Call and valid fill date)
+            # Keep only actual option trades with valid Put/Call and fill date for charts
             opt_mo_df = opt_df[
                 opt_df["fill_dt"].notna() & opt_df["opt_type_clean"].isin(["P", "C"])
             ].copy()
@@ -1905,7 +1909,6 @@ elif active_page == "📈  Investment":
             opt_df = opt_df.sort_values(["exp_dt", "stock_clean"], ascending=[False, True]).reset_index(drop=True)
 
             opt_left, opt_right = st.columns([1.05, 1.15], gap="medium")
-
 
             # --- LEFT: Borderless Option Transactions Table ---
             with opt_left:
@@ -1961,7 +1964,7 @@ elif active_page == "📈  Investment":
                 )
                 st.markdown(no_line_table_html, unsafe_allow_html=True)
 
-            # --- RIGHT TOP: Monthly Cumulative Option P&L (Vertical Bars + Cumulative Line) ---
+            # --- RIGHT: Cumulative Option P&L + Put/Call Pie Chart ---
             with opt_right:
                 tot_opt_pl = opt_mo_df["pl_num"].sum()
                 tot_opt_str = f"+${tot_opt_pl:,.2f}" if tot_opt_pl >= 0 else f"-${abs(tot_opt_pl):,.2f}"
@@ -1974,6 +1977,7 @@ elif active_page == "📈  Investment":
                     unsafe_allow_html=True,
                 )
 
+                # Top Chart: Monthly & Cumulative Option P&L
                 if not opt_mo_df.empty:
                     opt_mo_df["month_year"] = opt_mo_df["fill_dt"].dt.to_period("M").dt.to_timestamp()
                     monthly_opt = (
@@ -2025,78 +2029,10 @@ elif active_page == "📈  Investment":
                     )
                     st.plotly_chart(fig_opt_mo, use_container_width=True, config={"displayModeBar": False})
 
-            # --- RIGHT TOP: Monthly Cumulative Option P&L (Vertical Bars + Cumulative Line) ---
-            with opt_right:
-                tot_opt_pl = opt_df["pl_num"].sum()
-                tot_opt_str = f"+${tot_opt_pl:,.2f}" if tot_opt_pl >= 0 else f"-${abs(tot_opt_pl):,.2f}"
-                tot_opt_col = "#1DB954" if tot_opt_pl >= 0 else "#FB7185"
-
-                st.markdown(
-                    f"<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px; margin-bottom: 8px;'>"
-                    f"Cumulative Option P&L (<span style='color:{tot_opt_col};'>{tot_opt_str}</span>)"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-
-                opt_mo_df = opt_df.dropna(subset=["trade_dt"]).copy()
+                # Bottom Chart: Put (P) vs Call (C) Distribution Pie Chart
                 if not opt_mo_df.empty:
-                    opt_mo_df["month_year"] = opt_mo_df["trade_dt"].dt.to_period("M").dt.to_timestamp()
-                    monthly_opt = (
-                        opt_mo_df.groupby("month_year", as_index=False)["pl_num"]
-                        .sum()
-                        .rename(columns={"pl_num": "Monthly_PL"})
-                        .sort_values("month_year")
-                        .reset_index(drop=True)
-                    )
-                    monthly_opt["Cum_PL"] = monthly_opt["Monthly_PL"].cumsum()
-                    monthly_opt["Bar_Color"] = monthly_opt["Monthly_PL"].apply(
-                        lambda v: "rgba(29, 185, 84, 0.55)" if v >= 0 else "rgba(225, 29, 72, 0.65)"
-                    )
-
-                    fig_opt_mo = go.Figure()
-
-                    # Vertical monthly bars
-                    fig_opt_mo.add_trace(
-                        go.Bar(
-                            x=monthly_opt["month_year"],
-                            y=monthly_opt["Monthly_PL"],
-                            name="Monthly P&L",
-                            marker_color=monthly_opt["Bar_Color"],
-                            hovertemplate="%{x|%b %Y}<br>Monthly P&L: $%{y:+,.2f}<extra></extra>",
-                        )
-                    )
-
-                    # Cumulative P&L line
-                    fig_opt_mo.add_trace(
-                        go.Scatter(
-                            x=monthly_opt["month_year"],
-                            y=monthly_opt["Cum_PL"],
-                            mode="lines+markers",
-                            name="Cumulative P&L",
-                            line=dict(color="#1DB954", width=3),
-                            marker=dict(size=6, color="#4ADE80"),
-                            hovertemplate="%{x|%b %Y}<br>Cumulative P&L: $%{y:+,.2f}<extra></extra>",
-                        )
-                    )
-
-                    fig_opt_mo.add_hline(y=0, line_width=1, line_color="rgba(255,255,255,0.2)")
-                    fig_opt_mo = style_fig(fig_opt_mo, height=325)
-                    fig_opt_mo.update_layout(
-                        xaxis_title="",
-                        yaxis_title="Option P&L ($)",
-                        yaxis_tickprefix="$",
-                        hovermode="x unified",
-                        barmode="overlay",
-                        margin=dict(t=15, b=15, l=10, r=10),
-                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-                    )
-                    st.plotly_chart(fig_opt_mo, use_container_width=True, config={"displayModeBar": False})
-
-                # --- RIGHT BOTTOM: Put (P) vs Call (C) Distribution Pie Chart ---
-                pc_df = opt_df[opt_df["opt_type_clean"].isin(["P", "C"])].copy()
-                if not pc_df.empty:
                     pc_summary = (
-                        pc_df.groupby("opt_type_clean", as_index=False)
+                        opt_mo_df.groupby("opt_type_clean", as_index=False)
                         .agg(
                             Total_PL=("pl_num", "sum"),
                             Trade_Count=("pl_num", "count"),
@@ -2129,11 +2065,7 @@ elif active_page == "📈  Investment":
                                 textposition="outside",
                                 textfont=dict(color="#F5F5F5", size=13),
                                 outsidetextfont=dict(color="#F5F5F5", size=13),
-                                hovertemplate=(
-                                    "<b>%{label}</b><br>"
-                                    "Net P&L: %{customdata[0]} (%{percent})<br>"
-                                    "Trades: %{customdata[1]}<extra></extra>"
-                                ),
+                                hovertemplate="<b>%{label}</b><br>Net P&L: %{customdata[0]} (%{percent})<br>Trades: %{customdata[1]}<extra></extra>",
                             )
                         )
                         fig_pc_pie = style_fig(fig_pc_pie, height=275)
@@ -2148,6 +2080,5 @@ elif active_page == "📈  Investment":
                             margin=dict(t=45, b=20, l=45, r=45),
                         )
                         st.plotly_chart(fig_pc_pie, use_container_width=True, config={"displayModeBar": False})
-
 
 
