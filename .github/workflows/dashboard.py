@@ -1977,9 +1977,12 @@ elif active_page == "📈  Investment":
                     unsafe_allow_html=True,
                 )
 
-                # Top Chart: Monthly & Cumulative Option P&L (by Expiration Month)
+                # Top Chart: Monthly Option P&L (Left Axis) + Cumulative P&L (Right Axis)
                 if not opt_mo_df.empty:
                     opt_mo_df["month_year"] = opt_mo_df["exp_dt"].dt.to_period("M").dt.to_timestamp()
+                    # Keep historical months up to the current month (excludes future Sep 2027 open contract)
+                    opt_mo_df = opt_mo_df[opt_mo_df["month_year"] <= current_month_start]
+
                     monthly_opt = (
                         opt_mo_df.groupby("month_year", as_index=False)["pl_num"]
                         .sum()
@@ -1989,11 +1992,12 @@ elif active_page == "📈  Investment":
                     )
                     monthly_opt["Cum_PL"] = monthly_opt["Monthly_PL"].cumsum()
                     monthly_opt["Bar_Color"] = monthly_opt["Monthly_PL"].apply(
-                        lambda v: "rgba(29, 185, 84, 0.55)" if v >= 0 else "rgba(225, 29, 72, 0.65)"
+                        lambda v: "rgba(29, 185, 84, 0.65)" if v >= 0 else "rgba(225, 29, 72, 0.75)"
                     )
 
-                    fig_opt_mo = go.Figure()
+                    fig_opt_mo = make_subplots(specs=[[{"secondary_y": True}]])
 
+                    # Left Axis: Monthly Option P&L Bars
                     fig_opt_mo.add_trace(
                         go.Bar(
                             x=monthly_opt["month_year"],
@@ -2001,33 +2005,48 @@ elif active_page == "📈  Investment":
                             name="Monthly P&L",
                             marker_color=monthly_opt["Bar_Color"],
                             hovertemplate="%{x|%b %Y}<br>Monthly P&L: $%{y:+,.2f}<extra></extra>",
-                        )
+                        ),
+                        secondary_y=False,
                     )
 
+                    # Right Axis: Cumulative Option P&L Line
                     fig_opt_mo.add_trace(
                         go.Scatter(
                             x=monthly_opt["month_year"],
                             y=monthly_opt["Cum_PL"],
                             mode="lines+markers",
                             name="Cumulative P&L",
-                            line=dict(color="#1DB954", width=3),
-                            marker=dict(size=6, color="#4ADE80"),
+                            line=dict(color="#38BDF8", width=3),
+                            marker=dict(size=6, color="#7DD3FC"),
                             hovertemplate="%{x|%b %Y}<br>Cumulative P&L: $%{y:+,.2f}<extra></extra>",
-                        )
+                        ),
+                        secondary_y=True,
                     )
 
-                    fig_opt_mo.add_hline(y=0, line_width=1, line_color="rgba(255,255,255,0.2)")
+                    fig_opt_mo.add_hline(y=0, line_width=1, line_color="rgba(255,255,255,0.2)", secondary_y=False)
                     fig_opt_mo = style_fig(fig_opt_mo, height=325)
+
+                    fig_opt_mo.update_yaxes(
+                        title_text="Monthly P&L ($)",
+                        tickprefix="$",
+                        tickformat=",.0f",
+                        secondary_y=False,
+                    )
+                    fig_opt_mo.update_yaxes(
+                        title_text="Cumulative P&L ($)",
+                        tickprefix="$",
+                        tickformat=",.0f",
+                        showgrid=False,
+                        secondary_y=True,
+                    )
                     fig_opt_mo.update_layout(
                         xaxis_title="",
-                        yaxis_title="Option P&L ($)",
-                        yaxis_tickprefix="$",
                         hovermode="x unified",
-                        barmode="overlay",
                         margin=dict(t=15, b=15, l=10, r=10),
                         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
                     )
                     st.plotly_chart(fig_opt_mo, use_container_width=True, config={"displayModeBar": False})
+
 
                 # Bottom Chart: Put (P) vs Call (C) Distribution Pie Chart
                 if not opt_mo_df.empty:
