@@ -273,36 +273,6 @@ def load_data():
         .reset_index(drop=True)
     )
 
-    # 1. Period selector defaulting to "Last 12 Months" (Feb 2026 – Jan 2027)
-    current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
-    exp_monthly_df["Month_Label"] = exp_monthly_df["month_year"].dt.strftime("%b %Y")
-    expense_df["Year"] = expense_df["month_year"].dt.year
-
-    valid_exp_mo = exp_monthly_df[exp_monthly_df["month_year"] <= current_month_start].sort_values("month_year")
-    avail_years = sorted(valid_exp_mo["month_year"].dt.year.unique(), reverse=True)
-
-    period_options = ["Last 12 Months"] + [int(y) for y in avail_years]
-    selected_exp_year = st.selectbox("Period", options=period_options, index=0, key="exp_year_select")
-
-    # 2. Slice yr_monthly_df & curr_yr_all based on "Last 12 Months" vs. specific year
-    if selected_exp_year == "Last 12 Months":
-        yr_monthly_df = valid_exp_mo.tail(12).reset_index(drop=True)
-        last_12_set = set(yr_monthly_df["month_year"])
-        curr_yr_all = expense_df[expense_df["month_year"].isin(last_12_set)].copy()
-
-        prior_12_df = valid_exp_mo.iloc[max(len(valid_exp_mo) - 24, 0) : max(len(valid_exp_mo) - 12, 0)]
-        prev_months_count = len(prior_12_df)
-        prev_avg_monthly = prior_12_df["Total_Expense"].mean() if prev_months_count > 0 else 0.0
-        comp_label = "prior 12M"
-    else:
-        yr_monthly_df = valid_exp_mo[valid_exp_mo["month_year"].dt.year == selected_exp_year].reset_index(drop=True)
-        curr_yr_all = expense_df[expense_df["month_year"].dt.year == selected_exp_year].copy()
-
-        prior_yr_df = valid_exp_mo[valid_exp_mo["month_year"].dt.year == (selected_exp_year - 1)]
-        prev_months_count = len(prior_yr_df)
-        prev_avg_monthly = prior_yr_df["Total_Expense"].mean() if prev_months_count > 0 else 0.0
-        comp_label = str(selected_exp_year - 1)
-
 
     num_cols = [
         "ending_total_assets",
