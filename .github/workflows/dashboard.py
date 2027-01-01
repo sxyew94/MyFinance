@@ -547,7 +547,10 @@ if active_page == "📊  Overview":
         st.plotly_chart(fig_assets, use_container_width=True, config={"displayModeBar": False})
 
     with ov_right:
-        inv_mo = inv_summary_df[inv_summary_df["month_year"] == curr_date].copy()
+        # Match by Year-Month period (handles 2026-12-31 vs 2026-12-01 mismatch)
+        inv_mo = inv_summary_df[
+            inv_summary_df["month_year"].dt.to_period("M") == pd.Timestamp(curr_date).to_period("M")
+        ].copy()
         inv_mo["Brokers_Clean"] = inv_mo["Brokers"].astype(str).str.strip().str.lower()
 
         non_crypto = inv_mo[inv_mo["Brokers_Clean"] != "crypto"]
@@ -601,8 +604,8 @@ if active_page == "📊  Overview":
                     customdata=asset_mix_df["Signed_Str"],
                     texttemplate="%{label}<br>(%{percent})",
                     textposition="outside",
-                    textfont=dict(color="#F5F5F5", size=15),
-                    outsidetextfont=dict(color="#F5F5F5", size=15),
+                    textfont=dict(color="#F5F5F5", size=14),
+                    outsidetextfont=dict(color="#F5F5F5", size=14),
                     hovertemplate="%{label}: %{customdata} (%{percent})<extra></extra>",
                 )
             )
@@ -615,7 +618,7 @@ if active_page == "📊  Overview":
                     y=0.95,
                 ),
                 showlegend=False,
-                margin=dict(t=65, b=40, l=45, r=45),
+                margin=dict(t=65, b=40, l=70, r=70),
             )
             st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
 
