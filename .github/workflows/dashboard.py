@@ -10,7 +10,7 @@ from plotly.subplots import make_subplots
 st.set_page_config(page_title="XY Finance", layout="wide")
 
 # ==========================================
-# Neutral Charcoal & Crisp Off-White Theme CSS
+# Neutral Charcoal & Crisp Off-White Theme CSS + Borderless Green Icon Dock
 # ==========================================
 st.markdown(
     """
@@ -74,6 +74,7 @@ st.markdown(
     ul[role="listbox"] li:hover {
         background-color: #222222 !important;
     }
+
     /* Tabs Styling (Larger Font + Green Active Text & Bottom Bar) */
     div[data-testid="stTabs"] button[role="tab"] {
         color: #A3A3A3 !important;
@@ -96,34 +97,56 @@ st.markdown(
         height: 3px !important;
     }
 
-     /* Subtle Divider */
+    /* Subtle Divider */
     hr {
         border-color: #2A2A2A !important;
     }
 
-    /* Left Sidebar Navigation Styling (Narrow + Pill Highlight, No Radio Circle) */
+    /* ==========================================
+       Floating Vertical Icon Dock (No Circles, Pure Green Icons)
+       ========================================== */
     section[data-testid="stSidebar"] {
-        background-color: #161616 !important;
-        border-right: 1px solid #2A2A2A !important;
-        min-width: 210px !important;
-        max-width: 210px !important;
-        width: 210px !important;
+        background-color: transparent !important;
+        border-right: none !important;
+        min-width: 78px !important;
+        max-width: 78px !important;
+        width: 78px !important;
+        padding: 18px 8px !important;
+        overflow: visible !important;
+        z-index: 999 !important;
     }
+
+    section[data-testid="stSidebar"] > div:first-child,
+    [data-testid="stSidebarContent"],
+    [data-testid="stSidebarUserContent"] {
+        overflow: visible !important;
+    }
+
+    section[data-testid="stSidebar"] > div:first-child {
+        background-color: #181818 !important;
+        border: 1px solid #2A2A2A !important;
+        border-radius: 38px !important;
+        padding: 20px 0 !important;
+        height: calc(100vh - 36px) !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    /* Hide default Streamlit sidebar header & collapse button */
+    [data-testid="stSidebarHeader"],
+    [data-testid="collapsedControl"] {
+        display: none !important;
+    }
+
+    /* Center radio buttons vertically */
     section[data-testid="stSidebar"] div[role="radiogroup"] {
-        gap: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
         width: 100%;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label {
-        background-color: transparent;
-        border: 1px solid transparent;
-        border-radius: 10px;
-        padding: 10px 12px;
-        width: 100%;
-        cursor: pointer;
-        transition: all 0.15s ease;
-    }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-        background-color: #222222;
     }
 
     /* Completely Hide Radio Circle Input & Dot */
@@ -132,36 +155,140 @@ st.markdown(
         display: none !important;
     }
 
-    /* Active Selected Item: Subtle Green Pill + Bright Green Text */
+    /* Borderless, Circle-Free Icon Button Container */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        width: 44px !important;
+        height: 44px !important;
+        padding: 0 !important;
+        margin: 0 auto !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        cursor: pointer !important;
+        position: relative !important;
+        transition: transform 0.18s ease !important;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+        background: transparent !important;
+        transform: scale(1.12);
+    }
+
     section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
-        background-color: rgba(29, 185, 84, 0.14) !important;
-        border: 1px solid rgba(29, 185, 84, 0.45) !important;
+        background: transparent !important;
+        border: none !important;
     }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p,
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) * {
-        color: #1DB954 !important;
-        font-weight: 700 !important;
+
+    /* Hide text completely inside label */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label p {
+        font-size: 0 !important;
+        color: transparent !important;
+        margin: 0 !important;
     }
+
+    /* Crisp Monochrome SVG Icon Layer (Muted Grey -> Bright Green on Hover/Active) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label::before {
+        content: "";
+        width: 23px;
+        height: 23px;
+        background-color: #737373;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        transition: background-color 0.2s ease, filter 0.2s ease;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked)::before {
+        background-color: #1DB954;
+        filter: drop-shadow(0 0 6px rgba(29, 185, 84, 0.45));
+    }
+
+    /* 1. Overview (4-Square Grid Icon) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(1)::before {
+        -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/></svg>");
+        mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/></svg>");
+    }
+
+    /* 2. Expense (Wallet / Card Icon) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(2)::before {
+        -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg>");
+        mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg>");
+    }
+
+    /* 3. Investment (Trending Chart Icon) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(3)::before {
+        -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/></svg>");
+        mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/></svg>");
+    }
+
+    /* 4. CPF (Bank / Pillars Icon) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(4)::before {
+        -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 22 7 12 2'/%3E%3Cline x1='6' y1='10' x2='6' y2='18'/%3E%3Cline x1='10' y1='10' x2='10' y2='18'/%3E%3Cline x1='14' y1='10' x2='14' y2='18'/%3E%3Cline x1='18' y1='10' x2='18' y2='18'/%3E%3Cline x1='3' y1='21' x2='21' y2='21'/%3E%3C/svg%3E");
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 22 7 12 2'/%3E%3Cline x1='6' y1='10' x2='6' y2='18'/%3E%3Cline x1='10' y1='10' x2='10' y2='18'/%3E%3Cline x1='14' y1='10' x2='14' y2='18'/%3E%3Cline x1='18' y1='10' x2='18' y2='18'/%3E%3Cline x1='3' y1='21' x2='21' y2='21'/%3E%3C/svg%3E");
+    }
+
+    /* 5. Projection (Home Icon) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(5)::before {
+        -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3Cpolyline points='9 22 9 12 15 12 15 22'/%3E%3C/svg%3E");
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3Cpolyline points='9 22 9 12 15 12 15 22'/%3E%3C/svg%3E");
+    }
+
+    /* Floating Hover Tooltip Base */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label::after {
+        position: absolute;
+        left: 58px;
+        top: 50%;
+        transform: translateY(-50%) translateX(-6px);
+        background-color: #222222;
+        color: #F5F5F5;
+        border: 1px solid #2A2A2A;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+        z-index: 1000;
+    }
+
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover::after {
+        opacity: 1;
+        transform: translateY(-50%) translateX(0);
+    }
+
+    /* Hover Tooltip Titles */
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(1)::after { content: "Overview"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(2)::after { content: "Expense"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(3)::after { content: "Investment"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(4)::after { content: "CPF"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(5)::after { content: "Projection"; }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
 # ==========================================
-# Left Sidebar Menu
+# Left Sidebar Menu (Circle-Free Pure Green Icons)
 # ==========================================
 with st.sidebar:
     st.markdown(
         """
-        <div style="padding: 6px 4px 18px 4px; border-bottom: 1px solid #2A2A2A; margin-bottom: 16px;">
-            <div style="font-size: 1.65rem; font-weight: 800; font-style: italic; letter-spacing: -0.5px;">
-                <span style="color: #F5F5F5;">XY</span><span style="color: #1DB954;">Finance</span>
-            </div>
-            <div style="color: #A3A3A3; font-size: 0.78rem; margin-top: 2px;">
-                Personal Wealth Tracker
-            </div>
-        </div>
-        <div style="color: #737373; font-size: 0.72rem; font-weight: 700; letter-spacing: 1px; margin-bottom: 8px; padding-left: 6px;">
-            MENU
+        <div style="display: flex; align-items: center; justify-content: center; margin: 4px auto 26px auto;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0 0 8px rgba(29, 185, 84, 0.5));">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                <polyline points="17 6 23 6 23 12"></polyline>
+            </svg>
         </div>
         """,
         unsafe_allow_html=True,
