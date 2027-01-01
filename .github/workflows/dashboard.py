@@ -1876,7 +1876,7 @@ elif active_page == "📈  Investment":
         opt_df["sec_clean"] = opt_df["security_type"].fillna("").astype(str).str.strip().str.upper()
         opt_df = opt_df[opt_df["sec_clean"] == "OPT"].copy()
 
-        if not opt_df.empty:
+         if not opt_df.empty:
             opt_df["stock_clean"] = opt_df["stock"].fillna("-").astype(str).str.strip().str.upper()
             opt_df["opt_type_clean"] = opt_df["option_type"].fillna("-").astype(str).str.strip().str.upper()
             opt_df["strike_num"] = pd.to_numeric(opt_df["strike_price"], errors="coerce")
@@ -1889,7 +1889,7 @@ elif active_page == "📈  Investment":
             if mask_exp_na.any():
                 opt_df.loc[mask_exp_na, "exp_dt"] = pd.to_datetime(opt_df.loc[mask_exp_na, "exp_str"], errors="coerce")
 
-                        # Group strictly by actual fill_time (ignore blank fill_time summary rows)
+            # Group strictly by actual fill_time (ignore blank fill_time summary rows)
             fill_raw = opt_df["fill_time"].fillna("").astype(str).str.strip() if "fill_time" in opt_df.columns else pd.Series("", index=opt_df.index)
             opt_df["fill_dt"] = pd.to_datetime(fill_raw, format="%d %b %y", errors="coerce")
             mask_f_na = opt_df["fill_dt"].isna() & (fill_raw != "")
@@ -1959,6 +1959,70 @@ elif active_page == "📈  Investment":
                     f"</div>"
                 )
                 st.markdown(no_line_table_html, unsafe_allow_html=True)
+
+            # --- RIGHT TOP: Monthly Cumulative Option P&L (Vertical Bars + Cumulative Line) ---
+            with opt_right:
+                tot_opt_pl = opt_mo_df["pl_num"].sum()
+                tot_opt_str = f"+${tot_opt_pl:,.2f}" if tot_opt_pl >= 0 else f"-${abs(tot_opt_pl):,.2f}"
+                tot_opt_col = "#1DB954" if tot_opt_pl >= 0 else "#FB7185"
+
+                st.markdown(
+                    f"<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px; margin-bottom: 8px;'>"
+                    f"Cumulative Option P&L (<span style='color:{tot_opt_col};'>{tot_opt_str}</span>)"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
+                if not opt_mo_df.empty:
+                    opt_mo_df["month_year"] = opt_mo_df["fill_dt"].dt.to_period("M").dt.to_timestamp()
+                    monthly_opt = (
+                        opt_mo_df.groupby("month_year", as_index=False)["pl_num"]
+                        .sum()
+                        .rename(columns={"pl_num": "Monthly_PL"})
+                        .sort_values("month_year")
+                        .reset_index(drop=True)
+                    )
+                    monthly_opt["Cum_PL"] = monthly_opt["Monthly_PL"].cumsum()
+                    monthly_opt["Bar_Color"] = monthly_opt["Monthly_PL"].apply(
+                        lambda v: "rgba(29, 185, 84, 0.55)" if v >= 0 else "rgba(225, 29, 72, 0.65)"
+                    )
+
+                    fig_opt_mo = go.Figure()
+
+                    fig_opt_mo.add_trace(
+                        go.Bar(
+                            x=monthly_opt["month_year"],
+                            y=monthly_opt["Monthly_PL"],
+                            name="Monthly P&L",
+                            marker_color=monthly_opt["Bar_Color"],
+                            hovertemplate="%{x|%b %Y}<br>Monthly P&L: $%{y:+,.2f}<extra></extra>",
+                        )
+                    )
+
+                    fig_opt_mo.add_trace(
+                        go.Scatter(
+                            x=monthly_opt["month_year"],
+                            y=monthly_opt["Cum_PL"],
+                            mode="lines+markers",
+                            name="Cumulative P&L",
+                            line=dict(color="#1DB954", width=3),
+                            marker=dict(size=6, color="#4ADE80"),
+                            hovertemplate="%{x|%b %Y}<br>Cumulative P&L: $%{y:+,.2f}<extra></extra>",
+                        )
+                    )
+
+                    fig_opt_mo.add_hline(y=0, line_width=1, line_color="rgba(255,255,255,0.2)")
+                    fig_opt_mo = style_fig(fig_opt_mo, height=325)
+                    fig_opt_mo.update_layout(
+                        xaxis_title="",
+                        yaxis_title="Option P&L ($)",
+                        yaxis_tickprefix="$",
+                        hovermode="x unified",
+                        barmode="overlay",
+                        margin=dict(t=15, b=15, l=10, r=10),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                    )
+                    st.plotly_chart(fig_opt_mo, use_container_width=True, config={"displayModeBar": False})
 
             # --- RIGHT TOP: Monthly Cumulative Option P&L (Vertical Bars + Cumulative Line) ---
             with opt_right:
