@@ -2245,7 +2245,7 @@ elif active_page == "🏦  CPF":
         # ==========================================
         # ROW 3: 12-Month Stacked Bar (Left) | Past 2 Years Movement Table (Right)
         # ==========================================
-        bot_left, bot_right = st.columns([1.85, 1], gap="medium")
+        bot_left, bot_right = st.columns([1.65, 1.15], gap="medium")
 
         with bot_left:
             st.markdown(
@@ -2279,6 +2279,18 @@ elif active_page == "🏦  CPF":
 
                 fig_cpf_stack = go.Figure()
 
+                # Add all 12 months of stacked bars for OA, SA, MA (no inside bar labels)
+                for acct in ["OA", "SA", "MA"]:
+                    fig_cpf_stack.add_trace(
+                        go.Bar(
+                            x=x_labels,
+                            y=piv_cum[acct],
+                            name=acct,
+                            marker_color=acct_colors[acct],
+                            hovertemplate=f"<b>{acct}</b> (%{{x}}): S$%{{y:,.2f}}<extra></extra>",
+                        )
+                    )
+
                 # Combined Total label above the last month bar only
                 latest_tot = piv_cum["Total"].iloc[-1]
                 fig_cpf_stack.add_trace(
@@ -2311,9 +2323,7 @@ elif active_page == "🏦  CPF":
 
         with bot_right:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-bottom: 8px;'>"
-                "CPF Movements (Past 2 Years)"
-                "</div>",
+                "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-bottom: 8px;'>CPF Movements (Past 2 Years)</div>",
                 unsafe_allow_html=True,
             )
 
@@ -2339,7 +2349,7 @@ elif active_page == "🏦  CPF":
 
                 header_cells = "".join(
                     [
-                        f"<th style='padding: 6px 8px; border: none; text-align: right;'>{col}</th>"
+                        f"<th style='padding: 6px 4px; border: none; text-align: right;'>{col}</th>"
                         for col in year_cols + ["Total"]
                     ]
                 )
@@ -2354,19 +2364,19 @@ elif active_page == "🏦  CPF":
                         v_str = f"+S${v:,.2f}" if v > 0 else (f"-S${abs(v):,.2f}" if v < 0 else "S$0.00")
                         fw = "700" if col == "Total" else "600"
                         val_cells.append(
-                            f"<td style='padding: 7px 8px; border: none; color: {v_col}; font-weight: {fw}; text-align: right; white-space: nowrap;'>{v_str}</td>"
+                            f"<td style='padding: 7px 4px; border: none; color: {v_col}; font-weight: {fw}; text-align: right; white-space: nowrap;'>{v_str}</td>"
                         )
                     body_rows.append(
-                        f"<tr><td style='padding: 7px 8px; border: none; color: #F5F5F5; font-weight: 700;'>{code_str}</td>{''.join(val_cells)}</tr>"
+                        f"<tr><td style='padding: 7px 4px; border: none; color: #F5F5F5; font-weight: 700;'>{code_str}</td>{''.join(val_cells)}</tr>"
                     )
 
                 mov_card_html = (
-                    f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 16px; height: 410px; max-height: 410px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column;'>"
+                    f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 12px; height: 410px; max-height: 410px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column;'>"
                     f"  <div style='overflow-y: auto; flex: 1; min-height: 0;'>"
-                    f"    <table style='width: 100%; border-collapse: collapse; border: none; font-size: 0.85rem;'>"
+                    f"    <table style='width: 100%; border-collapse: collapse; border: none; font-size: 0.8rem;'>"
                     f"      <thead>"
-                    f"        <tr style='color: #8E8E8E; font-size: 0.78rem; text-align: left;'>"
-                    f"          <th style='padding: 6px 8px; border: none;'>Code</th>"
+                    f"        <tr style='color: #8E8E8E; font-size: 0.75rem; text-align: left;'>"
+                    f"          <th style='padding: 6px 4px; border: none;'>Code</th>"
                     f"          {header_cells}"
                     f"        </tr>"
                     f"      </thead>"
@@ -2380,3 +2390,4 @@ elif active_page == "🏦  CPF":
                 st.info("No CPF movements found outside of CON and BAL.")
     else:
         st.warning("CPF datasets (`cpf_grouped_monthly.csv` or `summary.csv`) are empty.")
+
