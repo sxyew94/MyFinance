@@ -249,7 +249,7 @@ st.markdown(
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0zIDlsOS03IDkgN3YxMWEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnoiLz48cG9seWxpbmUgcG9pbnRzPSI5IDIyIDkgMTIgMTUgMTIgMTUgMjIiLz48L3N2Zz4=");
     }
 
-    /* Floating Hover Tooltip Base */
+    /* Floating Hover Tooltip Base (Only shows on hover) */
     section[data-testid="stSidebar"] div[role="radiogroup"] label::after {
         position: absolute;
         left: 58px;
@@ -275,16 +275,11 @@ st.markdown(
         transform: translateY(-50%) translateX(0);
     }
 
-    /* Hover Tooltip Titles */
-    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(1)::after,
+    /* Hover Tooltip Titles (Attached strictly to label::after) */
     section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(1) label::after { content: "Overview"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(2)::after,
     section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(2) label::after { content: "Expense"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(3)::after,
     section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(3) label::after { content: "Investment"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(4)::after,
     section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(4) label::after { content: "CPF"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(5)::after,
     section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(5) label::after { content: "Projection"; }
     </style>
     """,
@@ -292,16 +287,23 @@ st.markdown(
 )
 
 # ==========================================
-# Left Sidebar Menu (Circle-Free Pure Green Icons)
+# Left Sidebar Menu (XY Logo + Icon-Only Dock)
 # ==========================================
 with st.sidebar:
     st.markdown(
         """
-        <div style="display: flex; align-items: center; justify-content: center; margin: 4px auto 26px auto;">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1DB954" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0 0 8px rgba(29, 185, 84, 0.5));">
-                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
-                <polyline points="17 6 23 6 23 12"></polyline>
-            </svg>
+        <div style="
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 2px auto 26px auto;
+            font-size: 1.55rem;
+            font-weight: 900;
+            font-style: italic;
+            letter-spacing: -1px;
+            user-select: none;
+        ">
+            <span style="color: #F5F5F5;">X</span><span style="color: #1DB954; text-shadow: 0 0 10px rgba(29, 185, 84, 0.45);">Y</span>
         </div>
         """,
         unsafe_allow_html=True,
