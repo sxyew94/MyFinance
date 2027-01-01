@@ -1550,7 +1550,7 @@ elif active_page == "📈  Investment":
 
                 if not perf_df.empty:
                     st.markdown(
-                        "<div style='color:#F5F5F5; font-size:0.75rem; font-weight:700; margin-bottom: 8px;'>"
+                        "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
                         "My Portfolio Return (%) vs. S&P 500 Price"
                         "</div>",
                         unsafe_allow_html=True,
@@ -1633,7 +1633,7 @@ elif active_page == "📈  Investment":
     with row1_right:
         if not brokers_df.empty and "unrealized_p_l" in brokers_df.columns:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:0.75rem; font-weight:700; margin-bottom: 8px;'>"
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
                 "Open Positions (Unrealized P&L)"
                 "</div>",
                 unsafe_allow_html=True,
