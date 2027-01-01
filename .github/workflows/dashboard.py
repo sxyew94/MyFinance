@@ -303,6 +303,7 @@ def load_data():
         prev_avg_monthly = prior_yr_df["Total_Expense"].mean() if prev_months_count > 0 else 0.0
         comp_label = str(selected_exp_year - 1)
 
+
     num_cols = [
         "ending_total_assets",
         "ending_cash_balance",
@@ -325,6 +326,9 @@ def load_data():
     monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
 
     return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df
+
+
+monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df = load_data()
 
 
 @st.cache_data(ttl=86400)
