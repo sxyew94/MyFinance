@@ -2297,6 +2297,21 @@ elif active_page == "🏦  CPF":
                     )
                 )
 
+                max_tot = piv_cum["Total"].max()
+                fig_cpf_stack = style_fig(fig_cpf_stack, height=410)
+                fig_cpf_stack.update_layout(
+                    barmode="stack",
+                    xaxis_title="",
+                    yaxis_title="Cumulative Balance (SGD)",
+                    yaxis_tickprefix="S$",
+                    yaxis_tickformat=",.0f",
+                    yaxis_range=[0, max_tot * 1.18],
+                    hovermode="x unified",
+                    margin=dict(t=25, b=15, l=10, r=35),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                )
+                st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
+
         with bot_right:
             st.markdown(
                 "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-bottom: 8px;'>"
