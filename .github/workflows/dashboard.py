@@ -2100,4 +2100,185 @@ elif active_page == "📈  Investment":
                         )
                         st.plotly_chart(fig_pc_pie, use_container_width=True, config={"displayModeBar": False})
 
+elif active_page == "🏦  CPF":
+    if not cpf_cum_df.empty and not cpf_breakdown_df.empty:
+        # 1. Prepare Cumulative CPF Data (Last 12 Months)
+        cum_df = cpf_cum_df.copy()
+        cum_df["month_year"] = pd.to_datetime(cum_df["month_year"])
+        cum_df["Account_Type"] = cum_df["Account_Type"].astype(str).str.strip().str.upper()
+        cum_df["Cumulative_Amount"] = pd.to_numeric(cum_df["Cumulative_Amount"], errors="coerce").fillna(0.0)
+
+        # Filter to completed months up to current_month_start, then take last 12 months
+        valid_months = sorted(cum_df[cum_df["month_year"] <= current_month_start]["month_year"].unique())
+        last_12_months = valid_months[-12:] if len(valid_months) >= 12 else valid_months
+        cum_12m = cum_df[cum_df["month_year"].isin(last_12_months)].copy()
+
+        # 2. Prepare Breakdown Data (summary.csv) for CON & Other Movements
+        brk_df = cpf_breakdown_df.copy()
+        brk_df["month_year"] = pd.to_datetime(brk_df["month_year"])
+        brk_df["Code"] = brk_df["Code"].astype(str).str.strip().str.upper()
+        brk_df["Account_Type"] = brk_df["Account_Type"].astype(str).str.strip().str.upper()
+        brk_df["Amount"] = pd.to_numeric(brk_df["Amount"], errors="coerce").fillna(0.0)
+
+        # ==========================================
+        # ROW 1: 12-Month Stacked Bar (Left) | 12-Month Avg CON KPIs (Right)
+        # ==========================================
+        cpf_left, cpf_right = st.columns([1.65, 1], gap="medium")
+
+        with cpf_left:
+            st.markdown(
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
+                "CPF Cumulative Balance (Last 12 Months)"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+            if not cum_12m.empty:
+                piv_cum = (
+                    cum_12m.pivot_table(
+                        index="month_year",
+                        columns="Account_Type",
+                        values="Cumulative_Amount",
+                        aggfunc="sum",
+                    )
+                    .fillna(0.0)
+                    .sort_index()
+                )
+                for acct in ["OA", "SA", "MA"]:
+                    if acct not in piv_cum.columns:
+                        piv_cum[acct] = 0.0
+
+                piv_cum["Total"] = piv_cum["OA"] + piv_cum["SA"] + piv_cum["MA"]
+                x_labels = [dt.strftime("%b %y") for dt in piv_cum.index]
+
+                # Show total text ONLY on the latest month bar
+                total_labels = [""] * (len(piv_cum) - 1) + [f"S${piv_cum['Total'].iloc[-1]:,.0f}"]
+
+                acct_colors = {
+                    "OA": "#1DB954",  # Green
+                    "SA": "#38BDF8",  # Sky Blue
+                    "MA": "#F59E0B",  # Amber
+                }
+
+                fig_cpf_stack = go.Figure()
+                for acct in ["OA", "SA", "MA"]:
+                    is_top = acct == "MA"
+                    fig_cpf_stack.add_trace(
+                        go.Bar(
+                            x=x_labels,
+                            y=piv_cum[acct],
+                            name=acct,
+                            marker_color=acct_colors[acct],
+                            text=total_labels if is_top else None,
+                            textposition="outside" if is_top else "none",
+                            cliponaxis=False,
+                            textfont=dict(color="#F5F5F5", size=13, family="sans-serif"),
+                            hovertemplate=f"<b>{acct}</b> (%{{x}}): S$%{{y:,.2f}}<extra></extra>",
+                        )
+                    )
+
+                max_tot = piv_cum["Total"].max()
+                fig_cpf_stack = style_fig(fig_cpf_stack, height=400)
+                fig_cpf_stack.update_layout(
+                    barmode="stack",
+                    xaxis_title="",
+                    yaxis_title="Cumulative Balance (SGD)",
+                    yaxis_tickprefix="S$",
+                    yaxis_tickformat=",.0f",
+                    yaxis_range=[0, max_tot * 1.16],
+                    hovermode="x unified",
+                    margin=dict(t=25, b=15, l=10, r=10),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                )
+                st.plotly_chart(fig_cpf_stack, use_container_width=True, config={"displayModeBar": False})
+
+        with cpf_right:
+            st.markdown(
+                "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-bottom: 8px;'>"
+                "Avg Monthly CON (Last 12 Months)"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+
+            con_12m = brk_df[
+                (brk_df["month_year"].isin(last_12_months)) & (brk_df["Code"] == "CON")
+            ].copy()
+
+            n_months = max(len(last_12_months), 1)
+            avg_oa = con_12m[con_12m["Account_Type"] == "OA"]["Amount"].sum() / n_months
+            avg_sa = con_12m[con_12m["Account_Type"] == "SA"]["Amount"].sum() / n_months
+            avg_ma = con_12m[con_12m["Account_Type"] == "MA"]["Amount"].sum() / n_months
+            avg_total_con = avg_oa + avg_sa + avg_ma
+
+            con_cards = [
+                ("Total Monthly CON", avg_total_con, "#F5F5F5"),
+                ("Ordinary Account (OA)", avg_oa, "#1DB954"),
+                ("Special Account (SA)", avg_sa, "#38BDF8"),
+                ("MediSave Account (MA)", avg_ma, "#F59E0B"),
+            ]
+
+            for title, val, accent_col in con_cards:
+                st.markdown(
+                    f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 12px 16px; margin-bottom: 10px;'>"
+                    f"  <div style='color: #A3A3A3; font-size: 0.82rem; margin-bottom: 2px;'>{title}</div>"
+                    f"  <div style='color: #F5F5F5; font-size: 1.45rem; font-weight: 700;'>S${val:,.2f}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
+        # ==========================================
+        # ROW 2: Yearly Movement Table (Codes Other Than CON & BAL)
+        # ==========================================
+        st.markdown(
+            "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px; margin-bottom: 8px;'>"
+            "Annual CPF Movements by Code (Excluding CON & BAL)"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+        mov_df = brk_df[~brk_df["Code"].isin(["CON", "BAL"])].copy()
+        if not mov_df.empty:
+            mov_df["Year"] = mov_df["month_year"].dt.year.astype(str)
+
+            # Pivot: Rows = Code, Columns = Year, Values = Sum of Amount
+            mov_pivot = (
+                mov_df.pivot_table(
+                    index="Code",
+                    columns="Year",
+                    values="Amount",
+                    aggfunc="sum",
+                    fill_value=0.0,
+                )
+            )
+
+            # Sort year columns chronologically and add Total column
+            year_cols = sorted(mov_pivot.columns.tolist())
+            mov_pivot = mov_pivot[year_cols]
+            mov_pivot["Total"] = mov_pivot.sum(axis=1)
+            mov_pivot = mov_pivot.reset_index()
+
+            def color_mov(val):
+                if isinstance(val, (int, float)):
+                    if val > 0:
+                        return "color: #1DB954; font-weight: 600;"
+                    elif val < 0:
+                        return "color: #FB7185; font-weight: 600;"
+                return "color: #A3A3A3;"
+
+            fmt_dict = {
+                col: (lambda v: f"+S${v:,.2f}" if v > 0 else (f"-S${abs(v):,.2f}" if v < 0 else "S$0.00"))
+                for col in year_cols + ["Total"]
+            }
+
+            styled_mov = (
+                mov_pivot.style
+                .format(fmt_dict)
+                .map(color_mov, subset=year_cols + ["Total"])
+            )
+
+            st.dataframe(styled_mov, use_container_width=True, hide_index=True)
+        else:
+            st.info("No CPF movements found outside of CON and BAL.")
+    else:
+        st.warning("CPF datasets (`cpf_grouped_monthly.csv` or `summary.csv`) are empty.")
 
