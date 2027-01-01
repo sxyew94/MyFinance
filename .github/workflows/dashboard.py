@@ -2137,7 +2137,7 @@ elif active_page == "🏦  CPF":
         # ==========================================
         # ROW 1: 12-Month Stacked Bar (Wider Left) | Narrow Avg CON KPIs (Right)
         # ==========================================
-        cpf_left, cpf_right = st.columns([2.2, 1], gap="medium")
+        cpf_left, cpf_right = st.columns([2.8, 1], gap="medium")
 
         with cpf_left:
             st.markdown(
@@ -2174,9 +2174,9 @@ elif active_page == "🏦  CPF":
 
                 fig_cpf_stack = go.Figure()
 
-                # Add OA, SA, MA bars with individual value labels ONLY on the last month
+                # Add OA, SA, MA bars with larger bold value labels ONLY on the last month
                 for acct in ["OA", "SA", "MA"]:
-                    last_val_str = f"S${piv_cum[acct].iloc[-1]:,.0f}"
+                    last_val_str = f"<b>S${piv_cum[acct].iloc[-1]:,.0f}</b>"
                     seg_labels = [""] * (n_bars - 1) + [last_val_str]
 
                     fig_cpf_stack.add_trace(
@@ -2188,12 +2188,12 @@ elif active_page == "🏦  CPF":
                             text=seg_labels,
                             textposition="inside",
                             insidetextanchor="middle",
-                            textfont=dict(color="#121212", size=11, family="sans-serif"),
+                            textfont=dict(color="#121212", size=14, family="sans-serif"),
                             hovertemplate=f"<b>{acct}</b> (%{{x}}): S$%{{y:,.2f}}<extra></extra>",
                         )
                     )
 
-                # Add invisible/zero-height scatter point on the last bar to display the combined Total cleanly above it
+                # Combined Total label above the last bar
                 latest_tot = piv_cum["Total"].iloc[-1]
                 fig_cpf_stack.add_trace(
                     go.Scatter(
@@ -2202,7 +2202,7 @@ elif active_page == "🏦  CPF":
                         mode="text",
                         text=[f"<b>S${latest_tot:,.0f}</b>"],
                         textposition="top center",
-                        textfont=dict(color="#F5F5F5", size=12, family="sans-serif"),
+                        textfont=dict(color="#F5F5F5", size=15, family="sans-serif"),
                         showlegend=False,
                         hoverinfo="skip",
                     )
@@ -2225,7 +2225,7 @@ elif active_page == "🏦  CPF":
 
         with cpf_right:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-bottom: 8px;'>"
+                "<div style='color:#F5F5F5; font-size:1.15rem; font-weight:700; margin-bottom: 8px;'>"
                 "Avg Monthly CON (12M)"
                 "</div>",
                 unsafe_allow_html=True,
@@ -2241,18 +2241,27 @@ elif active_page == "🏦  CPF":
             avg_ma = con_12m[con_12m["Account_Type"] == "MA"]["Amount"].sum() / n_months
             avg_total_con = avg_oa + avg_sa + avg_ma
 
+            pct_oa = (avg_oa / avg_total_con * 100) if avg_total_con > 0 else 0.0
+            pct_sa = (avg_sa / avg_total_con * 100) if avg_total_con > 0 else 0.0
+            pct_ma = (avg_ma / avg_total_con * 100) if avg_total_con > 0 else 0.0
+
             con_cards = [
-                ("Total Monthly CON", avg_total_con, "#F5F5F5"),
-                ("Ordinary Account (OA)", avg_oa, "#1DB954"),
-                ("Special Account (SA)", avg_sa, "#38BDF8"),
-                ("MediSave Account (MA)", avg_ma, "#F59E0B"),
+                ("Total Monthly CON", avg_total_con, None, "#F5F5F5"),
+                ("OA", avg_oa, pct_oa, "#1DB954"),
+                ("SA", avg_sa, pct_sa, "#38BDF8"),
+                ("MA", avg_ma, pct_ma, "#F59E0B"),
             ]
 
-            for title, val, accent_col in con_cards:
+            for title, val, pct, accent_col in con_cards:
+                pct_badge = (
+                    f"<span style='color: {accent_col}; font-size: 0.92rem; font-weight: 600; margin-left: 6px;'>({pct:.1f}%)</span>"
+                    if pct is not None
+                    else ""
+                )
                 st.markdown(
                     f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 11px 14px; margin-bottom: 10px;'>"
                     f"  <div style='color: #A3A3A3; font-size: 0.78rem; margin-bottom: 2px;'>{title}</div>"
-                    f"  <div style='color: #F5F5F5; font-size: 1.35rem; font-weight: 700;'>S${val:,.2f}</div>"
+                    f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700;'>S${val:,.2f}{pct_badge}</div>"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
