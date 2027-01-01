@@ -815,11 +815,12 @@ if active_page == "📊  Overview":
                     })
                     prev_dt = hit_dt
 
-            # 2. Extract Baseline Balances, 12M Salary/Expenses, CPF CON & Historical Return
+            # 2. Extract Baseline Balances, 12M Salary/Expenses, CPF CON, Net Inflow & Return
             latest_row = ms_df.iloc[-1]
-            curr_inv_cash = float(latest_row.get("ending_total_assets", 0.0) + latest_row.get("saving", 0.0))
+            curr_inv = float(latest_row.get("ending_total_assets", 0.0))
+            curr_cash = float(latest_row.get("saving", 0.0))
             curr_cpf = float(latest_row.get("CPF", 0.0))
-            curr_val = (curr_inv_cash + curr_cpf) if is_net_worth else curr_inv_cash
+            curr_val = (curr_inv + curr_cash + curr_cpf) if is_net_worth else curr_inv
 
             rec_12_exp = exp_monthly_df.sort_values("month_year").tail(12) if not exp_monthly_df.empty else pd.DataFrame()
             avg_sal = (
@@ -850,6 +851,18 @@ if active_page == "📊  Overview":
             dep_c = col_map.get("deposit_sgd") or col_map.get("deposit(sgd)")
             wd_c = col_map.get("withdraw_sgd") or col_map.get("withdraw(sgd)")
             prev_c = col_map.get("previous_month_assets")
+
+            if all([dep_c, wd_c]):
+                rec_12_m = ms_df.tail(12)
+                avg_net_inflow = float(
+                    (
+                        pd.to_numeric(rec_12_m[dep_c], errors="coerce").fillna(0)
+                        - pd.to_numeric(rec_12_m[wd_c], errors="coerce").fillna(0)
+                    ).mean()
+                )
+            else:
+                avg_net_inflow = max(avg_sal - avg_exp, 0.0)
+
             if all([dep_c, wd_c, prev_c]):
                 nf = pd.to_numeric(ms_df[dep_c], errors="coerce").fillna(0) - pd.to_numeric(ms_df[wd_c], errors="coerce").fillna(0)
                 pa = pd.to_numeric(ms_df[prev_c], errors="coerce").fillna(0)
@@ -862,9 +875,9 @@ if active_page == "📊  Overview":
             else:
                 default_ann_ret = 8.0
 
-            ms_left, ms_right = st.columns([1.25, 1.25], gap="medium")
+            ms_left, ms_right = st.columns([1.3, 1.2], gap="medium")
 
-            # --- LEFT: Interactive Sliders + Next 3 Milestones Forecast ---
+            # --- LEFT: 3 Interactive Sliders + Next 3 Milestones Forecast ---
             with ms_left:
                 st.markdown(
                     "<div style='color:#F5F5F5; font-size:1.05rem; font-weight:700; margin-bottom: 6px;'>"
@@ -873,10 +886,10 @@ if active_page == "📊  Overview":
                     unsafe_allow_html=True,
                 )
 
-                s_col1, s_col2 = st.columns(2, gap="small")
+                s_col1, s_col2, s_col3 = st.columns(3, gap="small")
                 with s_col1:
                     slider_exp = st.slider(
-                        "Monthly Expenses (S$)",
+                        "Expenses / Mo (S$)",
                         min_value=0,
                         max_value=int(max(avg_sal * 1.2, 10000)),
                         value=int(round(avg_exp)),
@@ -884,8 +897,18 @@ if active_page == "📊  Overview":
                         key="ms_exp_slider",
                     )
                 with s_col2:
+                    slider_inflow = st.slider(
+                        "Inv. Inflow / Mo (S$)",
+                        min_value=0,
+                        max_value=int(max(avg_sal * 1.5, 10000)),
+                        value=int(round(max(avg_net_inflow, 0.0))),
+                        step=100,
+                        key="ms_inflow_slider",
+                        help="Pre-filled with 12M avg (Deposit - Withdraw). Capped by available monthly cash surplus.",
+                    )
+                with s_col3:
                     slider_ret = st.slider(
-                        "Annual Inv. Return (%)",
+                        "Annual Return (%)",
                         min_value=0.0,
                         max_value=25.0,
                         value=float(default_ann_ret),
@@ -893,19 +916,23 @@ if active_page == "📊  Overview":
                         key="ms_ret_slider",
                     )
 
-                sim_monthly_invest = max(avg_sal - slider_exp, 0.0)
-                cpf_caption = f" + <b>S${avg_cpf_con:,.0f}/mo</b> CPF CON" if is_net_worth else ""
+                monthly_surplus = max(avg_sal - slider_exp, 0.0)
+                actual_inv_inflow = min(monthly_surplus, float(slider_inflow))
+                uninvested_cash_mo = max(monthly_surplus - actual_inv_inflow, 0.0)
+
+                cpf_caption = f" • CPF CON: <b>S${avg_cpf_con:,.0f}/mo</b>" if is_net_worth else ""
+                cash_caption = f" • Cash: <b>S${uninvested_cash_mo:,.0f}/mo</b>" if is_net_worth else ""
                 st.markdown(
-                    f"<div style='color:#A3A3A3; font-size:0.8rem; margin-bottom: 10px;'>"
-                    f"Salary: <b>S${avg_sal:,.0f}/mo</b> − Expenses: <b>S${slider_exp:,.0f}/mo</b> = "
-                    f"<span style='color:#1DB954; font-weight:700;'>S${sim_monthly_invest:,.0f}/mo</span> invested{cpf_caption}"
+                    f"<div style='color:#A3A3A3; font-size:0.78rem; margin-bottom: 10px;'>"
+                    f"Surplus: <b>S${monthly_surplus:,.0f}/mo</b> → Inv. Inflow: <span style='color:#1DB954; font-weight:700;'>S${actual_inv_inflow:,.0f}/mo</span>{cash_caption}{cpf_caption}"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
 
                 # Simulate forward across the next 3 S$100k milestones
                 next_3_targets = [max_tier + step * i for i in range(1, 4)]
-                sim_inv = curr_inv_cash
+                sim_inv = curr_inv
+                sim_cash = curr_cash
                 sim_cpf = curr_cpf
                 r_inv_mo = (slider_ret / 100.0) / 12.0
                 r_cpf_mo = 0.031 / 12.0
@@ -916,7 +943,7 @@ if active_page == "📊  Overview":
                 prev_hit_mo = 0
 
                 while target_idx < len(next_3_targets) and months_elapsed < 240:
-                    total_sim = (sim_inv + sim_cpf) if is_net_worth else sim_inv
+                    total_sim = (sim_inv + sim_cash + sim_cpf) if is_net_worth else sim_inv
                     while target_idx < len(next_3_targets) and total_sim >= next_3_targets[target_idx]:
                         t_val = next_3_targets[target_idx]
                         hit_dt_str = (pd.Timestamp(latest_dt) + pd.DateOffset(months=months_elapsed)).strftime("%b %Y")
@@ -931,10 +958,11 @@ if active_page == "📊  Overview":
                         target_idx += 1
 
                     months_elapsed += 1
-                    sim_inv = sim_inv * (1 + r_inv_mo) + sim_monthly_invest
+                    sim_inv = sim_inv * (1 + r_inv_mo) + actual_inv_inflow
+                    sim_cash += uninvested_cash_mo
                     if is_net_worth:
                         sim_cpf = sim_cpf * (1 + r_cpf_mo) + avg_cpf_con
-                # Fill any unreached within 20 years
+
                 while target_idx < len(next_3_targets):
                     t_val = next_3_targets[target_idx]
                     forecast_results.append({
@@ -945,7 +973,6 @@ if active_page == "📊  Overview":
                     })
                     target_idx += 1
 
-                # Render 3 stacked forecast cards
                 for idx_f, f_item in enumerate(forecast_results):
                     border_col = "#1DB954" if idx_f == 0 else ("#38BDF8" if idx_f == 1 else "#A855F7")
                     st.markdown(
@@ -989,7 +1016,7 @@ if active_page == "📊  Overview":
                         )
 
                     timeline_html = (
-                        f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 16px; height: 400px; max-height: 400px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;'>"
+                        f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 16px; height: 390px; max-height: 390px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;'>"
                         f"  <div style='overflow-y: auto; flex: 1; min-height: 0;'>"
                         f"    <table style='width: 100%; border-collapse: collapse; border: none; font-size: 0.83rem;'>"
                         f"      <thead>"
@@ -1017,8 +1044,6 @@ if active_page == "📊  Overview":
                     st.markdown(timeline_html, unsafe_allow_html=True)
                 else:
                     st.info("No milestones reached yet in the selected dataset.")
-
-
 
 elif active_page == "💸  Expense":
     if expense_df.empty:
