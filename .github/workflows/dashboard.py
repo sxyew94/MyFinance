@@ -794,7 +794,6 @@ elif active_page == "💸  Expense":
                 on_change=lambda: st.session_state.update({"exp_sel_month": None, "exp_sel_cat": None}),
             )
 
-
         sel_mo = st.session_state["exp_sel_month"]
         sel_cat = st.session_state["exp_sel_cat"]
 
@@ -802,7 +801,6 @@ elif active_page == "💸  Expense":
         curr_yr_all = expense_df[expense_df["Year"] == selected_exp_year].copy()
         prev_yr_all = expense_df[expense_df["Year"] == (selected_exp_year - 1)].copy()
 
-        # Apply Category filter if a category bar is clicked
         if sel_cat:
             curr_yr_cat_filtered = curr_yr_all[curr_yr_all["Category"] == sel_cat].copy()
             prev_yr_cat_filtered = prev_yr_all[prev_yr_all["Category"] == sel_cat].copy()
@@ -810,7 +808,6 @@ elif active_page == "💸  Expense":
             curr_yr_cat_filtered = curr_yr_all
             prev_yr_cat_filtered = prev_yr_all
 
-        # Apply Month filter if a monthly bar is clicked
         if sel_mo:
             curr_yr_view = curr_yr_cat_filtered[
                 curr_yr_cat_filtered["month_year"].dt.strftime("%b %Y") == sel_mo
@@ -818,9 +815,9 @@ elif active_page == "💸  Expense":
         else:
             curr_yr_view = curr_yr_cat_filtered
 
-        # Completed months (< current month) for Avg Monthly Expense & YoY % Change
+        # Include current month (<= current_month_start) for Avg Monthly Expense & YoY % Change
         current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
-        curr_yr_completed = curr_yr_cat_filtered[curr_yr_cat_filtered["month_year"] < current_month_start].copy()
+        curr_yr_completed = curr_yr_cat_filtered[curr_yr_cat_filtered["month_year"] <= current_month_start].copy()
         prev_yr_completed = prev_yr_cat_filtered[prev_yr_cat_filtered["month_year"] < current_month_start].copy()
 
         curr_months_count = max(curr_yr_completed["month_year"].nunique(), 1)
@@ -848,16 +845,25 @@ elif active_page == "💸  Expense":
             exp_arrow = "▼"
             exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:.1f}% vs {selected_exp_year - 1})"
 
-        # Build Monthly Expense Bar Chart (responds to Category click)
-        yr_monthly_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == selected_exp_year].copy()
-        yr_monthly_df = yr_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
+        # ==========================================
+        # Build Past 12 Months Data (Grey out months not in selected_exp_year)
+        # ==========================================
+        valid_exp_mo = exp_monthly_df[exp_monthly_df["month_year"] <= current_month_start].sort_values("month_year")
+        yr_monthly_df = (
+            valid_exp_mo[valid_exp_mo["month_year"].dt.year <= selected_exp_year]
+            .tail(12)
+            .reset_index(drop=True)
+        )
 
         fig_mo_exp = None
         if not yr_monthly_df.empty:
             yr_monthly_df["Month_Label"] = yr_monthly_df["month_year"].dt.strftime("%b %Y")
+            yr_monthly_df["Is_Selected_Yr"] = yr_monthly_df["month_year"].dt.year == selected_exp_year
+
             if sel_cat:
                 cat_mo_map = (
-                    curr_yr_cat_filtered.groupby("month_year")["Amount"]
+                    expense_df[expense_df["Category"] == sel_cat]
+                    .groupby("month_year")["Amount"]
                     .sum()
                     .to_dict()
                 )
@@ -867,12 +873,23 @@ elif active_page == "💸  Expense":
 
             month_bar_colors = []
             for _, row in yr_monthly_df.iterrows():
-                is_selected = (sel_mo is None) or (row["Month_Label"] == sel_mo)
-                if sel_cat:
-                    base_c = "#1DB954"
+                is_same_yr = row["Is_Selected_Yr"]
+                is_clicked = (sel_mo is not None) and (row["Month_Label"] == sel_mo)
+
+                if not is_same_yr and not is_clicked:
+                    # Grey out months from prior years
+                    month_bar_colors.append("#2E2E2E")
                 else:
-                    base_c = "#FB7185" if row["Plot_Expense"] > row["Budget_Limit"] else "#1DB954"
-                month_bar_colors.append(base_c if is_selected else "#2A2A2A")
+                    if sel_cat:
+                        base_c = "#1DB954"
+                    else:
+                        base_c = "#FB7185" if row["Plot_Expense"] > row["Budget_Limit"] else "#1DB954"
+                    month_bar_colors.append(base_c if (sel_mo is None or is_clicked) else "#2A2A2A")
+
+            bar_text_colors = [
+                "#F5F5F5" if (row["Is_Selected_Yr"] or row["Month_Label"] == sel_mo) else "#737373"
+                for _, row in yr_monthly_df.iterrows()
+            ]
 
             fig_mo_exp = go.Figure()
             fig_mo_exp.add_trace(
@@ -883,7 +900,8 @@ elif active_page == "💸  Expense":
                     marker_color=month_bar_colors,
                     text=yr_monthly_df["Plot_Expense"].apply(lambda v: f"S${v:,.0f}"),
                     textposition="outside",
-                    textfont=dict(color="#F5F5F5", size=11),
+                    cliponaxis=False,
+                    textfont=dict(color=bar_text_colors, size=11),
                     customdata=yr_monthly_df["Budget_Limit"],
                     hovertemplate=(
                         "%{x}<br>"
@@ -904,16 +922,16 @@ elif active_page == "💸  Expense":
                         hovertemplate="%{x} Budget Limit: S$%{y:,.0f}<extra></extra>",
                     )
                 )
-            fig_mo_exp = style_fig(fig_mo_exp, height=750)
+            fig_mo_exp = style_fig(fig_mo_exp, height=360)
             max_mo_y = max(
                 yr_monthly_df["Plot_Expense"].max(),
                 0 if sel_cat else yr_monthly_df["Budget_Limit"].max(),
                 100,
             )
             mo_title = (
-                f"Monthly {sel_cat} Spend ({selected_exp_year})"
+                f"Monthly {sel_cat} Spend (Past 12M • {selected_exp_year} Highlighted)"
                 if sel_cat
-                else f"Monthly Expenses vs. Budget Limit ({selected_exp_year} • Click Bar to Filter)"
+                else f"Monthly Expenses vs. Budget Limit (Past 12M • {selected_exp_year} Highlighted)"
             )
             fig_mo_exp.update_layout(
                 title=mo_title,
@@ -925,75 +943,25 @@ elif active_page == "💸  Expense":
             )
 
         # ==========================================
-        # ROW 1: Left Column (2 KPIs + Cumulative Line) | Right Column (Interactive Monthly Bar)
+        # ROW 1: Left Column (KPI + 12M Cumulative Line) | Right Column (Interactive 12M Monthly Bar)
         # ==========================================
         r1_left, r1_right = st.columns([1.15, 2.35])
 
         with r1_left:
-            # Recalculate Avg Monthly Expense directly from yr_monthly_df (includes Jan 2027)
-            if not yr_monthly_df.empty:
-                curr_avg_monthly = yr_monthly_df["Total_Expense"].mean()
-            else:
-                curr_avg_monthly = 0.0
-
-            # Compare against prior year's monthly average (e.g., 2026)
-            prev_year = selected_exp_year - 1
-            prev_yr_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == prev_year]
-            if sel_cat and not expense_df.empty:
-                cat_col = next((c for c in ["Category", "category", "Type"] if c in expense_df.columns), None)
-                if cat_col:
-                    prev_cat = expense_df[
-                        (expense_df["month_year"].dt.year == prev_year)
-                        & (expense_df[cat_col].astype(str).str.strip() == sel_cat)
-                    ]
-                    prev_mo_totals = prev_cat.groupby("month_year")["Amount"].sum()
-                    prev_avg_monthly = prev_mo_totals.mean() if not prev_mo_totals.empty else 0.0
-                else:
-                    prev_avg_monthly = prev_yr_df["Total_Expense"].mean() if not prev_yr_df.empty else 0.0
-            else:
-                prev_avg_monthly = prev_yr_df["Total_Expense"].mean() if not prev_yr_df.empty else 0.0
-
-            exp_diff = curr_avg_monthly - prev_avg_monthly
-            exp_pct = (exp_diff / prev_avg_monthly * 100) if prev_avg_monthly > 0 else 0.0
-
-            if exp_diff > 0:
-                exp_arrow = "▲"
-                exp_delta_color = "#FB7185"
-                exp_delta_bg = "rgba(251, 113, 133, 0.15)"
-                exp_delta_text = f"+S${exp_diff:,.0f} ({exp_pct:+.1f}% vs {prev_year})"
-            elif exp_diff < 0:
-                exp_arrow = "▼"
-                exp_delta_color = "#1DB954"
-                exp_delta_bg = "rgba(29, 185, 84, 0.15)"
-                exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:+.1f}% vs {prev_year})"
-            else:
-                exp_arrow = "•"
-                exp_delta_color = "#A3A3A3"
-                exp_delta_bg = "rgba(163, 163, 163, 0.15)"
-                exp_delta_text = f"S$0 (0.0% vs {prev_year})"
-
-            # 1. Avg Monthly Expense (borderless hero KPI)
+            # 1. Avg Monthly Expense (borderless hero KPI for selected year)
             kpi_scope = f" • {sel_cat}" if sel_cat else ""
             avg_val_color = "#FB7185" if exp_diff > 0 else ("#1DB954" if exp_diff < 0 else "#F5F5F5")
 
             st.markdown(
-                f"""
-                <div style="padding: 8px 4px; margin-bottom: 10px;">
-                    <div style="color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 6px;">
-                        Avg Monthly Expense ({selected_exp_year}{kpi_scope})
-                    </div>
-                    <div style="color: {avg_val_color}; font-size: 3.1rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;">
-                        S${curr_avg_monthly:,.0f}
-                    </div>
-                    <div style="display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 4px 10px; font-size: 0.85rem; font-weight: 600;">
-                        {exp_arrow} {exp_delta_text}
-                    </div>
-                </div>
-                """,
+                f"<div style='padding: 8px 4px; margin-bottom: 10px;'>"
+                f"  <div style='color: #A3A3A3; font-size: 1.0rem; font-weight: 500; margin-bottom: 6px;'>Avg Monthly Expense ({selected_exp_year}{kpi_scope})</div>"
+                f"  <div style='color: {avg_val_color}; font-size: 3.1rem; font-weight: 800; line-height: 1.1; margin-bottom: 10px;'>S${curr_avg_monthly:,.0f}</div>"
+                f"  <div style='display: inline-block; background-color: {exp_delta_bg}; color: {exp_delta_color}; border-radius: 6px; padding: 4px 10px; font-size: 0.85rem; font-weight: 600;'>{exp_arrow} {exp_delta_text}</div>"
+                f"</div>",
                 unsafe_allow_html=True,
             )
 
-            # 2. Cumulative Budget Sparkline (no axes)
+            # 2. Past 12 Months Cumulative Budget Sparkline (Grey out non-selected year)
             if not yr_monthly_df.empty:
                 latest_cum = yr_monthly_df["Cum_Overspend"].iloc[-1]
                 latest_mo_label = yr_monthly_df["Month_Label"].iloc[-1]
@@ -1001,9 +969,12 @@ elif active_page == "💸  Expense":
                 latest_prefix = "+" if latest_cum > 0 else ("-" if latest_cum < 0 else "")
                 latest_str = f"{latest_prefix}S${abs(latest_cum):,.0f}"
 
-                pt_colors = ["#4ADE80" if v >= 0 else "#FB7185" for v in yr_monthly_df["Cum_Overspend"]]
+                pt_colors = [
+                    ("#4ADE80" if r["Cum_Overspend"] >= 0 else "#FB7185") if r["Is_Selected_Yr"] else "#525252"
+                    for _, r in yr_monthly_df.iterrows()
+                ]
                 pt_labels = [""] * (len(yr_monthly_df) - 1) + [latest_str]
-                pt_sizes = [6] * (len(yr_monthly_df) - 1) + [10]
+                pt_sizes = [10 if ok else 6 for ok in yr_monthly_df["Is_Selected_Yr"]]
 
                 fig_cum_exp = go.Figure()
                 fig_cum_exp.add_hline(y=0, line_dash="dash", line_color="#A3A3A3", line_width=1.2)
@@ -1012,7 +983,7 @@ elif active_page == "💸  Expense":
                         x=yr_monthly_df["Month_Label"],
                         y=yr_monthly_df["Cum_Overspend"],
                         mode="lines+markers+text",
-                        line=dict(color=latest_color, width=2.5),
+                        line=dict(color="#525252", width=2.2),
                         marker=dict(color=pt_colors, size=pt_sizes, line=dict(color="#181818", width=1.2)),
                         text=pt_labels,
                         textposition="middle left",
@@ -1021,13 +992,27 @@ elif active_page == "💸  Expense":
                         hovertemplate="%{x}<br>Monthly Diff: S$%{customdata:+,.0f}<br>All-Time Cumulative: S$%{y:+,.0f}<extra></extra>",
                     )
                 )
+
+                # Highlight line segment for selected_exp_year in green/red
+                sel_pts = yr_monthly_df[yr_monthly_df["Is_Selected_Yr"]]
+                if len(sel_pts) >= 2:
+                    fig_cum_exp.add_trace(
+                        go.Scatter(
+                            x=sel_pts["Month_Label"],
+                            y=sel_pts["Cum_Overspend"],
+                            mode="lines",
+                            line=dict(color=latest_color, width=3),
+                            hoverinfo="skip",
+                        )
+                    )
+
                 fig_cum_exp = style_fig(fig_cum_exp, height=195)
                 min_cum = min(yr_monthly_df["Cum_Overspend"].min(), 0)
                 max_cum = max(yr_monthly_df["Cum_Overspend"].max(), 0)
                 cum_pad = max((max_cum - min_cum) * 0.35, 300)
                 fig_cum_exp.update_layout(
                     title=dict(
-                        text=f"Cumulative Budget ({latest_mo_label}: <span style='color:{latest_color};'>{latest_str}</span>)",
+                        text=f"Cumulative Budget (Past 12M • {latest_mo_label}: <span style='color:{latest_color};'>{latest_str}</span>)",
                         font=dict(size=14),
                     ),
                     margin=dict(t=42, b=10, l=10, r=15),
@@ -1036,6 +1021,7 @@ elif active_page == "💸  Expense":
                     showlegend=False,
                 )
                 st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False})
+
 
                 # ==========================================
                 # Annual Actual Expense Ratio (Total_Expense / Salary) Line Chart (2023+)
