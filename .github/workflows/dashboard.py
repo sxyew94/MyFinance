@@ -1876,7 +1876,7 @@ elif active_page == "📈  Investment":
         opt_df["sec_clean"] = opt_df["security_type"].fillna("").astype(str).str.strip().str.upper()
         opt_df = opt_df[opt_df["sec_clean"] == "OPT"].copy()
 
-         if not opt_df.empty:
+        if not opt_df.empty:
             opt_df["stock_clean"] = opt_df["stock"].fillna("-").astype(str).str.strip().str.upper()
             opt_df["opt_type_clean"] = opt_df["option_type"].fillna("-").astype(str).str.strip().str.upper()
             opt_df["strike_num"] = pd.to_numeric(opt_df["strike_price"], errors="coerce")
@@ -1905,6 +1905,7 @@ elif active_page == "📈  Investment":
             opt_df = opt_df.sort_values(["exp_dt", "stock_clean"], ascending=[False, True]).reset_index(drop=True)
 
             opt_left, opt_right = st.columns([1.05, 1.15], gap="medium")
+
 
             # --- LEFT: Borderless Option Transactions Table ---
             with opt_left:
