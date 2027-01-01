@@ -222,7 +222,7 @@ def load_data():
     expense_df = pd.read_csv("data/processed/gsheet_expense.csv")
     salary_df = pd.read_csv("data/processed/gsheet_salary.csv")
     er_df = pd.read_csv("data/processed/gsheet_expenseratio.csv")
-    inv_summary_df = pd.read_csv("data/processed/investment_summary.csv")
+    inv_summary_df = pd.read_csv("data/processed/brokers_monthly_summary.csv")
     cpf_cum_df = pd.read_csv("data/processed/cpf_grouped_monthly.csv")
     brokers_df = pd.read_csv("data/processed/brokers.csv")
 
