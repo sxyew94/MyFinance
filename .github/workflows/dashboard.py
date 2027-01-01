@@ -1868,3 +1868,149 @@ elif active_page == "📈  Investment":
         else:
             st.info("No non-zero stock P&L records found for the selected filters.")
 
+            # ==========================================
+    # Option Transactions Table (Left) | Total Option P&L Chart (Right)
+    # ==========================================
+    if not brokers_df.empty and {"security_type", "pl"}.issubset(brokers_df.columns):
+        opt_df = brokers_df.copy()
+        opt_df["sec_clean"] = opt_df["security_type"].fillna("").astype(str).str.strip().str.upper()
+        opt_df = opt_df[opt_df["sec_clean"] == "OPT"].copy()
+
+        if not opt_df.empty:
+            opt_df["stock_clean"] = opt_df["stock"].fillna("-").astype(str).str.strip().str.upper()
+            opt_df["opt_type_clean"] = opt_df["option_type"].fillna("-").astype(str).str.strip().str.upper()
+            opt_df["strike_num"] = pd.to_numeric(opt_df["strike_price"], errors="coerce")
+            opt_df["pl_num"] = pd.to_numeric(opt_df["pl"], errors="coerce").fillna(0.0)
+
+            # Parse expiration_date (e.g., "24 Dec 26") so sorting by latest works chronologically
+            opt_df["exp_str"] = opt_df["expiration_date"].fillna("").astype(str).str.strip()
+            opt_df["exp_dt"] = pd.to_datetime(opt_df["exp_str"], format="%d %b %y", errors="coerce")
+            # Fallback parser if any rows use a different date format
+            mask_na = opt_df["exp_dt"].isna() & (opt_df["exp_str"] != "")
+            if mask_na.any():
+                opt_df.loc[mask_na, "exp_dt"] = pd.to_datetime(opt_df.loc[mask_na, "exp_str"], errors="coerce")
+
+            # Sort latest expiration date first
+            opt_df = opt_df.sort_values(["exp_dt", "stock_clean"], ascending=[False, True]).reset_index(drop=True)
+
+            opt_left, opt_right = st.columns([1.15, 1], gap="medium")
+
+            # --- LEFT: Borderless Option Transactions Table ---
+            with opt_left:
+                st.markdown(
+                    "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px; margin-bottom: 8px;'>"
+                    "Option Transactions (Latest First)"
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+
+                rows_html = []
+                for _, r in opt_df.iterrows():
+                    exp_disp = r["exp_str"] if r["exp_str"] else "-"
+                    stk_disp = r["stock_clean"]
+                    otype_disp = r["opt_type_clean"]
+                    otype_badge_bg = "rgba(29, 185, 84, 0.16)" if otype_disp == "C" else "rgba(251, 113, 133, 0.16)"
+                    otype_badge_col = "#4ADE80" if otype_disp == "C" else "#FB7185"
+
+                    strike_disp = f"${r['strike_num']:,.2f}".rstrip("0").rstrip(".") if pd.notna(r["strike_num"]) else "-"
+                    pl_v = r["pl_num"]
+                    pl_col = "#1DB954" if pl_v > 0 else ("#FB7185" if pl_v < 0 else "#A3A3A3")
+                    pl_disp = f"+${pl_v:,.2f}" if pl_v > 0 else (f"-${abs(pl_v):,.2f}" if pl_v < 0 else "$0.00")
+
+                    rows_html.append(
+                        f"<tr>"
+                        f"<td style='padding: 7px 8px; color: #D4D4D4; white-space: nowrap;'>{exp_disp}</td>"
+                        f"<td style='padding: 7px 8px; color: #F5F5F5; font-weight: 700;'>{stk_disp}</td>"
+                        f"<td style='padding: 7px 8px; text-align: center;'>"
+                        f"  <span style='background:{otype_badge_bg}; color:{otype_badge_col}; padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 0.78rem;'>{otype_disp}</span>"
+                        f"</td>"
+                        f"<td style='padding: 7px 8px; color: #D4D4D4; text-align: right;'>{strike_disp}</td>"
+                        f"<td style='padding: 7px 8px; color: {pl_col}; font-weight: 600; text-align: right; white-space: nowrap;'>{pl_disp}</td>"
+                        f"</tr>"
+                    )
+
+                no_line_table_html = (
+                    f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 16px; height: 430px; max-height: 430px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column;'>"
+                    f"  <div style='overflow-y: auto; flex: 1; min-height: 0;'>"
+                    f"    <table style='width: 100%; border-collapse: collapse; border: none; font-size: 0.85rem;'>"
+                    f"      <thead>"
+                    f"        <tr style='color: #8E8E8E; font-size: 0.78rem; text-align: left;'>"
+                    f"          <th style='padding: 6px 8px; border: none;'>Expiration Date</th>"
+                    f"          <th style='padding: 6px 8px; border: none;'>Stock</th>"
+                    f"          <th style='padding: 6px 8px; border: none; text-align: center;'>Option Type</th>"
+                    f"          <th style='padding: 6px 8px; border: none; text-align: right;'>Strike Price</th>"
+                    f"          <th style='padding: 6px 8px; border: none; text-align: right;'>P&L ($)</th>"
+                    f"        </tr>"
+                    f"      </thead>"
+                    f"      <tbody>{''.join(rows_html)}</tbody>"
+                    f"    </table>"
+                    f"  </div>"
+                    f"</div>"
+                )
+                st.markdown(no_line_table_html, unsafe_allow_html=True)
+
+            # --- RIGHT: Total Option P&L Graph ---
+            with opt_right:
+                tot_opt_pl = opt_df["pl_num"].sum()
+                tot_opt_str = f"+${tot_opt_pl:,.2f}" if tot_opt_pl >= 0 else f"-${abs(tot_opt_pl):,.2f}"
+                tot_opt_col = "#1DB954" if tot_opt_pl >= 0 else "#FB7185"
+
+                st.markdown(
+                    f"<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 22px; margin-bottom: 8px;'>"
+                    f"Total Option P&L (<span style='color:{tot_opt_col};'>{tot_opt_str}</span>)"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
+                opt_by_stk = (
+                    opt_df.groupby("stock_clean", as_index=False)["pl_num"]
+                    .sum()
+                    .rename(columns={"pl_num": "Total_PL"})
+                )
+                opt_by_stk = opt_by_stk[opt_by_stk["Total_PL"] != 0].sort_values("Total_PL", ascending=True)
+
+                if not opt_by_stk.empty:
+                    opt_by_stk["Color"] = opt_by_stk["Total_PL"].apply(
+                        lambda v: "#1DB954" if v >= 0 else "#E11D48"
+                    )
+                    opt_by_stk["PL_Text"] = opt_by_stk["Total_PL"].apply(
+                        lambda v: f"+${v:,.0f}" if v >= 0 else f"-${abs(v):,.0f}"
+                    )
+
+                    fig_opt = go.Figure(
+                        go.Bar(
+                            x=opt_by_stk["Total_PL"],
+                            y=opt_by_stk["stock_clean"],
+                            orientation="h",
+                            marker_color=opt_by_stk["Color"],
+                            text=opt_by_stk["PL_Text"],
+                            textposition="outside",
+                            cliponaxis=False,
+                            textfont=dict(color="#F5F5F5", size=12),
+                            hovertemplate="<b>%{y}</b><br>Option P&L: %{text}<extra></extra>",
+                        )
+                    )
+
+                    x_min = min(opt_by_stk["Total_PL"].min(), 0)
+                    x_max = max(opt_by_stk["Total_PL"].max(), 0)
+                    x_pad = max((x_max - x_min) * 0.28, 100)
+
+                    fig_opt.add_vline(x=0, line_width=1, line_color="rgba(255,255,255,0.2)")
+                    fig_opt = style_fig(fig_opt, height=430)
+                    fig_opt.update_layout(
+                        xaxis_title="Total Option P&L ($)",
+                        yaxis_title="",
+                        xaxis_tickprefix="$",
+                        xaxis_range=[
+                            x_min - (x_pad if x_min < 0 else 0),
+                            x_max + (x_pad if x_max > 0 else 0),
+                        ],
+                        margin=dict(t=15, b=15, l=10, r=25),
+                        showlegend=False,
+                    )
+
+                    st.plotly_chart(fig_opt, use_container_width=True, config={"displayModeBar": False})
+                else:
+                    st.info("No non-zero option P&L records found.")
+
+
