@@ -2412,5 +2412,4 @@ elif active_page == "🏦  CPF":
             st.dataframe(styled_mov, use_container_width=True, hide_index=True)
         else:
             st.info("No CPF movements found outside of CON and BAL.")
-    else:
-        st.warning("CPF datasets (`cpf_grouped_monthly.csv` or `summary.csv`) are empty.")
+  
