@@ -807,6 +807,48 @@ elif active_page == "💸  Expense":
         r1_left, r1_right = st.columns([1.15, 2.35])
 
         with r1_left:
+            # Recalculate Avg Monthly Expense directly from yr_monthly_df (includes Jan 2027)
+            if not yr_monthly_df.empty:
+                curr_avg_monthly = yr_monthly_df["Total_Expense"].mean()
+            else:
+                curr_avg_monthly = 0.0
+
+            # Compare against prior year's monthly average (e.g., 2026)
+            prev_year = selected_exp_year - 1
+            prev_yr_df = exp_monthly_df[exp_monthly_df["month_year"].dt.year == prev_year]
+            if sel_cat and not expense_df.empty:
+                cat_col = next((c for c in ["Category", "category", "Type"] if c in expense_df.columns), None)
+                if cat_col:
+                    prev_cat = expense_df[
+                        (expense_df["month_year"].dt.year == prev_year)
+                        & (expense_df[cat_col].astype(str).str.strip() == sel_cat)
+                    ]
+                    prev_mo_totals = prev_cat.groupby("month_year")["Amount"].sum()
+                    prev_avg_monthly = prev_mo_totals.mean() if not prev_mo_totals.empty else 0.0
+                else:
+                    prev_avg_monthly = prev_yr_df["Total_Expense"].mean() if not prev_yr_df.empty else 0.0
+            else:
+                prev_avg_monthly = prev_yr_df["Total_Expense"].mean() if not prev_yr_df.empty else 0.0
+
+            exp_diff = curr_avg_monthly - prev_avg_monthly
+            exp_pct = (exp_diff / prev_avg_monthly * 100) if prev_avg_monthly > 0 else 0.0
+
+            if exp_diff > 0:
+                exp_arrow = "▲"
+                exp_delta_color = "#FB7185"
+                exp_delta_bg = "rgba(251, 113, 133, 0.15)"
+                exp_delta_text = f"+S${exp_diff:,.0f} ({exp_pct:+.1f}% vs {prev_year})"
+            elif exp_diff < 0:
+                exp_arrow = "▼"
+                exp_delta_color = "#1DB954"
+                exp_delta_bg = "rgba(29, 185, 84, 0.15)"
+                exp_delta_text = f"-S${abs(exp_diff):,.0f} ({exp_pct:+.1f}% vs {prev_year})"
+            else:
+                exp_arrow = "•"
+                exp_delta_color = "#A3A3A3"
+                exp_delta_bg = "rgba(163, 163, 163, 0.15)"
+                exp_delta_text = f"S$0 (0.0% vs {prev_year})"
+
             # 1. Avg Monthly Expense (borderless hero KPI)
             kpi_scope = f" • {sel_cat}" if sel_cat else ""
             avg_val_color = "#FB7185" if exp_diff > 0 else ("#1DB954" if exp_diff < 0 else "#F5F5F5")
@@ -850,8 +892,8 @@ elif active_page == "💸  Expense":
                         line=dict(color=latest_color, width=2.5),
                         marker=dict(color=pt_colors, size=pt_sizes, line=dict(color="#181818", width=1.2)),
                         text=pt_labels,
-                        textposition="top left",
-                        textfont=dict(color=latest_color, size=24, family="sans-serif"),
+                        textposition="middle left",
+                        textfont=dict(color=latest_color, size=22, family="sans-serif"),
                         customdata=yr_monthly_df["Monthly_Diff"],
                         hovertemplate="%{x}<br>Monthly Diff: S$%{customdata:+,.0f}<br>All-Time Cumulative: S$%{y:+,.0f}<extra></extra>",
                     )
@@ -859,7 +901,7 @@ elif active_page == "💸  Expense":
                 fig_cum_exp = style_fig(fig_cum_exp, height=195)
                 min_cum = min(yr_monthly_df["Cum_Overspend"].min(), 0)
                 max_cum = max(yr_monthly_df["Cum_Overspend"].max(), 0)
-                cum_pad = max((max_cum - min_cum) * 0.28, 200)
+                cum_pad = max((max_cum - min_cum) * 0.35, 300)
                 fig_cum_exp.update_layout(
                     title=dict(
                         text=f"Cumulative Budget ({latest_mo_label}: <span style='color:{latest_color};'>{latest_str}</span>)",
@@ -871,6 +913,7 @@ elif active_page == "💸  Expense":
                     showlegend=False,
                 )
                 st.plotly_chart(fig_cum_exp, use_container_width=True, config={"displayModeBar": False})
+
                 # ==========================================
                 # Annual Actual Expense Ratio (Total_Expense / Salary) Line Chart (2023+)
                 # ==========================================
