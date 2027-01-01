@@ -296,6 +296,41 @@ def load_data():
     monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
 
     return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df
+    # Clean gsheet_expense.csv (KEEPING this current month)
+    expense_df["Date"] = pd.to_datetime(expense_df["Date"], format="%m-%d-%Y", errors="coerce")
+    expense_df["month_year"] = expense_df["Date"].dt.to_period("M").dt.to_timestamp()
+    expense_df["Amount"] = pd.to_numeric(
+        expense_df["Amount"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
+    expense_df = expense_df.dropna(subset=["month_year"]).sort_values("month_year").reset_index(drop=True)
+
+    # Build full monthly expense + salary + expense ratio table (including current month)
+    exp_mo = expense_df.groupby("month_year", as_index=False)["Amount"].sum().rename(columns={"Amount": "Total_Expense"})
+
+    salary_df["Date"] = pd.to_datetime(salary_df["Date"], format="%m-%d-%Y", errors="coerce")
+    salary_df["month_year"] = salary_df["Date"].dt.to_period("M").dt.to_timestamp()
+    salary_df["Amount"] = pd.to_numeric(
+        salary_df["Amount"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
+    sal_mo = salary_df.groupby("month_year", as_index=False)["Amount"].sum().rename(columns={"Amount": "salary"})
+
+    er_df["Year"] = pd.to_numeric(er_df["Year"], errors="coerce").astype("Int64")
+    er_df["Expense_Ratio"] = pd.to_numeric(
+        er_df["Expense Ratio"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
+
+    exp_monthly_df = pd.merge(exp_mo, sal_mo, on="month_year", how="outer").fillna(0.0)
+    exp_monthly_df["Year"] = exp_monthly_df["month_year"].dt.year.astype("Int64")
+    exp_monthly_df = pd.merge(exp_monthly_df, er_df[["Year", "Expense_Ratio"]], on="Year", how="left").fillna(0.0)
+    exp_monthly_df = exp_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
+
+    # All-time cumulative budget surplus / overspend (including this month)
+    exp_monthly_df["Budget_Limit"] = exp_monthly_df["Expense_Ratio"] * exp_monthly_df["salary"]
+    exp_monthly_df["Monthly_Diff"] = exp_monthly_df["Budget_Limit"] - exp_monthly_df["Total_Expense"]
+    exp_monthly_df["Cum_Overspend"] = exp_monthly_df["Monthly_Diff"].cumsum()
 
 
 monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df = load_data()
