@@ -1889,13 +1889,17 @@ elif active_page == "📈  Investment":
             if mask_exp_na.any():
                 opt_df.loc[mask_exp_na, "exp_dt"] = pd.to_datetime(opt_df.loc[mask_exp_na, "exp_str"], errors="coerce")
 
-            # Parse fill_time (fallback to expiration_date) for monthly grouping
+                        # Group strictly by actual fill_time (ignore blank fill_time summary rows)
             fill_raw = opt_df["fill_time"].fillna("").astype(str).str.strip() if "fill_time" in opt_df.columns else pd.Series("", index=opt_df.index)
-            opt_df["trade_dt"] = pd.to_datetime(fill_raw, format="%d %b %y", errors="coerce")
-            mask_tr_na = opt_df["trade_dt"].isna() & (fill_raw != "")
-            if mask_tr_na.any():
-                opt_df.loc[mask_tr_na, "trade_dt"] = pd.to_datetime(fill_raw.loc[mask_tr_na], errors="coerce")
-            opt_df["trade_dt"] = opt_df["trade_dt"].fillna(opt_df["exp_dt"])
+            opt_df["fill_dt"] = pd.to_datetime(fill_raw, format="%d %b %y", errors="coerce")
+            mask_f_na = opt_df["fill_dt"].isna() & (fill_raw != "")
+            if mask_f_na.any():
+                opt_df.loc[mask_f_na, "fill_dt"] = pd.to_datetime(fill_raw.loc[mask_f_na], errors="coerce")
+
+            # Keep only actual option trades (valid Put/Call and valid fill date)
+            opt_mo_df = opt_df[
+                opt_df["fill_dt"].notna() & opt_df["opt_type_clean"].isin(["P", "C"])
+            ].copy()
 
             # Sort table by latest expiration date first
             opt_df = opt_df.sort_values(["exp_dt", "stock_clean"], ascending=[False, True]).reset_index(drop=True)
