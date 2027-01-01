@@ -2108,12 +2108,13 @@ elif active_page == "🏦  CPF":
         cum_df["Account_Type"] = cum_df["Account_Type"].astype(str).str.strip().str.upper()
         cum_df["Cumulative_Amount"] = pd.to_numeric(cum_df["Cumulative_Amount"], errors="coerce").fillna(0.0)
 
-        # Filter to completed months up to current_month_start, then take last 12 months
-        valid_months = sorted(cum_df[cum_df["month_year"] <= current_month_start]["month_year"].unique())
+        # ---> REPLACE THOSE 4 LINES HERE <---
+        valid_months = sorted(cum_df["month_year"].dropna().unique())
         last_12_months = valid_months[-12:] if len(valid_months) >= 12 else valid_months
         cum_12m = cum_df[cum_df["month_year"].isin(last_12_months)].copy()
 
         # 2. Prepare Breakdown Data (summary.csv) for CON & Other Movements
+        brk_df = cpf_breakdown_df.copy()
         brk_df = cpf_breakdown_df.copy()
         brk_df["month_year"] = pd.to_datetime(brk_df["month_year"])
         brk_df["Code"] = brk_df["Code"].astype(str).str.strip().str.upper()
