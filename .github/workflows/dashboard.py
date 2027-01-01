@@ -741,8 +741,8 @@ if active_page == "📊  Overview":
                 margin=dict(t=65, b=40, l=70, r=70),
             )
             st.plotly_chart(fig_asset_pie, use_container_width=True, config={"displayModeBar": False})
-        # ==========================================
-    # Wealth Milestone Map (Every S$100k & Time Taken)
+    # ==========================================
+    # Wealth Milestone Map + Next Milestone Forecast
     # ==========================================
     if not monthly_df.empty and "month_year" in monthly_df.columns:
         ms_head_col, ms_toggle_col = st.columns([2.6, 1])
@@ -766,12 +766,14 @@ if active_page == "📊  Overview":
         ms_df["month_year"] = pd.to_datetime(ms_df["month_year"])
         ms_df = ms_df.sort_values("month_year").reset_index(drop=True)
 
-        val_col = "Total_Assets" if ms_basis.startswith("Total Net Worth") else "ending_total_assets"
+        is_net_worth = ms_basis.startswith("Total Net Worth")
+        val_col = "Total_Assets" if is_net_worth else "ending_total_assets"
         ms_df[val_col] = pd.to_numeric(ms_df[val_col], errors="coerce").fillna(0.0)
         ms_df = ms_df[ms_df[val_col] > 0].reset_index(drop=True)
 
         if not ms_df.empty:
             start_dt = ms_df["month_year"].iloc[0]
+            latest_dt = ms_df["month_year"].iloc[-1]
             max_wealth = ms_df[val_col].max()
             step = 100_000
             max_tier = int(max_wealth // step) * step
@@ -796,13 +798,8 @@ if active_page == "📊  Overview":
                     hit_dt = hit_row["month_year"]
                     hit_val = hit_row[val_col]
 
-                    # Months between previous milestone and this milestone
-                    mos_taken = (hit_dt.year - prev_dt.year) * 12 + (hit_dt.month - prev_dt.month)
-                    mos_taken = max(mos_taken, 1)  # Minimum 1 month resolution
-
-                    # Total months since start
-                    total_mos = (hit_dt.year - start_dt.year) * 12 + (hit_dt.month - start_dt.month)
-                    total_mos = max(total_mos, 1)
+                    mos_taken = max((hit_dt.year - prev_dt.year) * 12 + (hit_dt.month - prev_dt.month), 1)
+                    total_mos = max((hit_dt.year - start_dt.year) * 12 + (hit_dt.month - start_dt.month), 1)
 
                     milestone_rows.append({
                         "Milestone": f"S${target // 1000:,}k",
@@ -816,47 +813,110 @@ if active_page == "📊  Overview":
                     })
                     prev_dt = hit_dt
 
+            # ==========================================
+            # Forecast Next S$100k Milestone (Salary + Expenses + CPF + Investment Returns)
+            # ==========================================
+            latest_row = ms_df.iloc[-1]
+            curr_inv_cash = float(latest_row.get("ending_total_assets", 0.0) + latest_row.get("saving", 0.0))
+            curr_cpf = float(latest_row.get("CPF", 0.0))
+            curr_val = curr_inv_cash + curr_cpf if is_net_worth else curr_inv_cash
+
+            # 12M Avg Salary & Expenses
+            rec_12_exp = exp_monthly_df.sort_values("month_year").tail(12) if not exp_monthly_df.empty else pd.DataFrame()
+            avg_sal = (
+                float(rec_12_exp["salary"].replace(0, pd.NA).dropna().mean())
+                if not rec_12_exp.empty and rec_12_exp["salary"].notna().any()
+                else float(latest_row.get("salary", 0.0))
+            )
+            avg_exp = (
+                float(rec_12_exp["Total_Expense"].mean())
+                if not rec_12_exp.empty
+                else float(latest_row.get("Total_Expense", 0.0))
+            )
+            monthly_cash_savings = max(avg_sal - avg_exp, 0.0)
+
+            # 12M Avg Total CPF CON (OA + SA + MA)
+            avg_cpf_con = 0.0
+            if not cpf_breakdown_df.empty:
+                b_tmp = cpf_breakdown_df.copy()
+                b_tmp["month_year"] = pd.to_datetime(b_tmp["month_year"])
+                b_tmp["Code"] = b_tmp["Code"].astype(str).str.strip().str.upper()
+                b_tmp["Amount"] = pd.to_numeric(b_tmp["Amount"], errors="coerce").fillna(0.0)
+                last_12_c = sorted(b_tmp["month_year"].dropna().unique())[-12:]
+                if last_12_c:
+                    avg_cpf_con = float(
+                        b_tmp[(b_tmp["month_year"].isin(last_12_c)) & (b_tmp["Code"] == "CON")]["Amount"].sum()
+                        / len(last_12_c)
+                    )
+
+            # Historical Portfolio Annualized Return (fallback 8% if < 6 months)
+            col_map = {c.lower().replace(" ", "_"): c for c in ms_df.columns}
+            dep_c = col_map.get("deposit_sgd") or col_map.get("deposit(sgd)")
+            wd_c = col_map.get("withdraw_sgd") or col_map.get("withdraw(sgd)")
+            prev_c = col_map.get("previous_month_assets")
+            if all([dep_c, wd_c, prev_c]):
+                nf = pd.to_numeric(ms_df[dep_c], errors="coerce").fillna(0) - pd.to_numeric(ms_df[wd_c], errors="coerce").fillna(0)
+                pa = pd.to_numeric(ms_df[prev_c], errors="coerce").fillna(0)
+                ea = pd.to_numeric(ms_df["ending_total_assets"], errors="coerce").fillna(0)
+                m_pl = ea - pa - nf
+                cap = pa.where(pa > 0, nf) + (0.5 * nf).where(pa > 0, 0.0)
+                m_ret = (m_pl / cap.replace(0, pd.NA)).fillna(0.0)
+                geo_mo_ret = float((1 + m_ret).prod() ** (1 / max(len(m_ret), 1)) - 1)
+                est_ann_ret = min(max(geo_mo_ret * 12, 0.04), 0.18)  # Bounded realistic 4%–18% p.a.
+            else:
+                est_ann_ret = 0.08
+
+            # Simulate forward month-by-month to next S$100k target
+            next_target = max_tier + step
+            sim_inv = curr_inv_cash
+            sim_cpf = curr_cpf
+            r_inv_mo = est_ann_ret / 12.0
+            r_cpf_mo = 0.031 / 12.0  # Blended ~3.1% CPF OA/SA/MA interest
+
+            months_to_hit = 0
+            while months_to_hit < 120:
+                total_sim = (sim_inv + sim_cpf) if is_net_worth else sim_inv
+                if total_sim >= next_target:
+                    break
+                months_to_hit += 1
+                sim_inv = sim_inv * (1 + r_inv_mo) + monthly_cash_savings
+                if is_net_worth:
+                    sim_cpf = sim_cpf * (1 + r_cpf_mo) + avg_cpf_con
+
+            est_hit_dt = (pd.Timestamp(latest_dt) + pd.DateOffset(months=months_to_hit)).strftime("%b %Y")
+            pct_to_next = min(max((curr_val - max_tier) / step * 100, 0.0), 100.0)
+            rem_to_next = max(next_target - curr_val, 0.0)
+
             if milestone_rows:
                 m_res_df = pd.DataFrame(milestone_rows)
 
-                # Progress toward next S$100k milestone
-                next_target = max_tier + step
-                curr_val = ms_df[val_col].iloc[-1]
-                pct_to_next = min(max((curr_val - max_tier) / step * 100, 0.0), 100.0)
-                rem_to_next = max(next_target - curr_val, 0.0)
-
                 ms_left, ms_right = st.columns([1.35, 1.15], gap="medium")
 
-                # --- LEFT: Horizontal Bar Chart (Months Taken per S$100k) ---
+                # --- LEFT: Fixed Horizontal Bar Chart (Months Taken per S$100k) ---
                 with ms_left:
-                    # Fastest S$100k jump highlighted in bright green, others in soft emerald/slate
-                    min_mos = m_res_df["Months_Taken"].min()
+                    min_mos = int(m_res_df["Months_Taken"].min())
                     bar_cols = [
-                        "#1DB954" if m == min_mos else "#38BDF8"
+                        "#1DB954" if int(m) == min_mos else "#38BDF8"
                         for m in m_res_df["Months_Taken"]
                     ]
 
                     fig_ms = go.Figure(
                         go.Bar(
-                            x=m_res_df["Months_Taken"],
-                            y=m_res_df["Milestone"],
+                            x=m_res_df["Months_Taken"].tolist(),
+                            y=m_res_df["Milestone"].tolist(),
                             orientation="h",
                             marker_color=bar_cols,
-                            text=m_res_df["Duration_Str"],
+                            text=m_res_df["Duration_Str"].tolist(),
                             textposition="outside",
                             cliponaxis=False,
                             textfont=dict(color="#F5F5F5", size=12),
                             customdata=list(zip(m_res_df["Date_Hit"], m_res_df["Actual_Balance"])),
-                            hovertemplate=(
-                                "<b>%{y} Milestone</b><br>"
-                                "Reached: %{customdata[0]} (S$%{customdata[1]:,.0f})<br>"
-                                "Time Taken: %{text}<extra></extra>"
-                            ),
+                            hovertemplate="<b>%{y} Milestone</b><br>Reached: %{customdata[0]} (S$%{customdata[1]:,.0f})<br>Time Taken: %{text}<extra></extra>",
                         )
                     )
 
-                    max_x = m_res_df["Months_Taken"].max()
-                    fig_ms = style_fig(fig_ms, height=380)
+                    max_x = float(m_res_df["Months_Taken"].max())
+                    fig_ms = style_fig(fig_ms, height=400)
                     fig_ms.update_layout(
                         title=dict(
                             text="Time Taken to Reach Each +S$100k (Shorter = Faster)",
@@ -864,19 +924,28 @@ if active_page == "📊  Overview":
                             x=0.01,
                             y=0.96,
                         ),
-                        xaxis_title="Months Elapsed",
-                        yaxis_title="",
-                        xaxis_range=[0, max_x * 1.32],
-                        margin=dict(t=45, b=15, l=10, r=20),
+                        xaxis=dict(title="Months Elapsed", range=[0, max_x * 1.35]),
+                        yaxis=dict(title="", type="category"),
+                        margin=dict(t=45, b=20, l=10, r=25),
                         showlegend=False,
                     )
                     st.plotly_chart(fig_ms, use_container_width=True, config={"displayModeBar": False})
 
-                # --- RIGHT: Milestone Timeline Table + Next S$100k Progress Bar ---
+                # --- RIGHT: Milestone Timeline + Forecasted Next S$100k Card ---
                 with ms_right:
                     rows_html = []
-                    for _, r in m_res_df.iloc[::-1].iterrows():  # Latest milestone on top
-                        is_fastest = r["Months_Taken"] == min_mos
+                    for _, r in m_res_df.iloc[::-1].iterrows():
+                        is_fastest = int(r["Months_Taken"]) == min_mos
+                        badge = (
+                            "<span style='background:rgba(29,185,84,0.18); color:#1DB954; padding:2px 6px; border-radius:4px; font-size:0.72rem; margin-left:6px;'>Fastest</span>"
+                            if is_fastest
+                            else ""
+                        )
+                # --- RIGHT: Milestone Timeline + Forecasted Next S$100k Card ---
+                with ms_right:
+                    rows_html = []
+                    for _, r in m_res_df.iloc[::-1].iterrows():
+                        is_fastest = int(r["Months_Taken"]) == min_mos
                         badge = (
                             "<span style='background:rgba(29,185,84,0.18); color:#1DB954; padding:2px 6px; border-radius:4px; font-size:0.72rem; margin-left:6px;'>Fastest</span>"
                             if is_fastest
@@ -884,15 +953,21 @@ if active_page == "📊  Overview":
                         )
                         rows_html.append(
                             f"<tr>"
-                            f"<td style='padding: 7px 6px; color: #1DB954; font-weight: 700;'>{r['Milestone']}{badge}</td>"
-                            f"<td style='padding: 7px 6px; color: #F5F5F5; font-weight: 600;'>{r['Date_Hit']}</td>"
-                            f"<td style='padding: 7px 6px; color: #38BDF8; font-weight: 600; text-align: right;'>{r['Duration_Str']}</td>"
-                            f"<td style='padding: 7px 6px; color: #A3A3A3; text-align: right;'>{r['Total_Str']}</td>"
+                            f"<td style='padding: 7px 6px; border: none; color: #1DB954; font-weight: 700;'>{r['Milestone']}{badge}</td>"
+                            f"<td style='padding: 7px 6px; border: none; color: #F5F5F5; font-weight: 600;'>{r['Date_Hit']}</td>"
+                            f"<td style='padding: 7px 6px; border: none; color: #38BDF8; font-weight: 600; text-align: right;'>{r['Duration_Str']}</td>"
+                            f"<td style='padding: 7px 6px; border: none; color: #A3A3A3; text-align: right;'>{r['Total_Str']}</td>"
                             f"</tr>"
                         )
 
+                    cpf_note = f" + S${avg_cpf_con:,.0f}/mo CPF" if is_net_worth else ""
+                    forecast_sub = (
+                        f"Est. Hit: <b style='color:#38BDF8;'>{est_hit_dt}</b> (~{months_to_hit} mos) "
+                        f"• Based on S${monthly_cash_savings:,.0f}/mo net savings{cpf_note} &amp; {est_ann_ret * 100:.1f}% p.a. inv return"
+                    )
+
                     timeline_html = (
-                        f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 16px; height: 380px; max-height: 380px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;'>"
+                        f"<div style='background-color: #181818; border-radius: 12px; padding: 14px 16px; height: 400px; max-height: 400px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;'>"
                         f"  <div style='overflow-y: auto; flex: 1; min-height: 0;'>"
                         f"    <table style='width: 100%; border-collapse: collapse; border: none; font-size: 0.83rem;'>"
                         f"      <thead>"
@@ -911,9 +986,10 @@ if active_page == "📊  Overview":
                         f"      <span style='color: #A3A3A3;'>Next Milestone: <b style='color:#F5F5F5;'>S${next_target // 1000:,}k</b></span>"
                         f"      <span style='color: #1DB954; font-weight: 700;'>{pct_to_next:.1f}% (S${rem_to_next:,.0f} to go)</span>"
                         f"    </div>"
-                        f"    <div style='width: 100%; height: 8px; background-color: #2A2A2A; border-radius: 999px; overflow: hidden;'>"
+                        f"    <div style='width: 100%; height: 8px; background-color: #2A2A2A; border-radius: 999px; overflow: hidden; margin-bottom: 6px;'>"
                         f"      <div style='width: {pct_to_next:.1f}%; height: 100%; background: linear-gradient(90deg, #1DB954, #4ADE80); border-radius: 999px;'></div>"
                         f"    </div>"
+                        f"    <div style='color: #A3A3A3; font-size: 0.74rem; line-height: 1.35;'>{forecast_sub}</div>"
                         f"  </div>"
                         f"</div>"
                     )
