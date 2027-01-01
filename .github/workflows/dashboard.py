@@ -103,11 +103,13 @@ st.markdown(
     }
 
     /* ==========================================
-       Floating Vertical Icon Dock (Zero Radio Dots, Base64 SVG Icons)
+       Floating Vertical Icon Dock (Distinct Green Icons + No Vertical Line)
        ========================================== */
     section[data-testid="stSidebar"] {
         background-color: transparent !important;
+        border: none !important;
         border-right: none !important;
+        box-shadow: none !important;
         min-width: 78px !important;
         max-width: 78px !important;
         width: 78px !important;
@@ -134,10 +136,13 @@ st.markdown(
         align-items: center;
     }
 
-    /* Hide default Streamlit sidebar header & collapse button */
+    /* Hide default Streamlit sidebar header, collapse button & vertical resize line */
     [data-testid="stSidebarHeader"],
-    [data-testid="collapsedControl"] {
+    [data-testid="collapsedControl"],
+    [data-testid="stSidebarResizeHandle"],
+    section[data-testid="stSidebar"] + div {
         display: none !important;
+        border: none !important;
     }
 
     /* Center radio buttons vertically */
@@ -149,7 +154,7 @@ st.markdown(
         width: 100%;
     }
 
-    /* Completely Hide Radio Circle Input & Dot across all Streamlit versions */
+    /* Completely Hide Radio Circle Input & Dot */
     section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-of-type,
     section[data-testid="stSidebar"] div[role="radiogroup"] label input[type="radio"],
     section[data-testid="stSidebar"] div[role="radiogroup"] label > div:has(input) {
@@ -159,7 +164,7 @@ st.markdown(
         opacity: 0 !important;
     }
 
-    /* Borderless, Circle-Free Icon Button Container */
+    /* Borderless Icon Button Container */
     section[data-testid="stSidebar"] div[role="radiogroup"] label {
         background: transparent !important;
         border: none !important;
@@ -211,13 +216,13 @@ st.markdown(
         filter: drop-shadow(0 0 6px rgba(29, 185, 84, 0.5));
     }
 
-    /* 1. Overview (Grid) */
+    /* 1. Overview (4-Square Grid) */
     section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(1)::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iNyIgaGVpZ2h0PSI3IiByeD0iMS41Ii8+PHJlY3QgeD0iMTQiIHk9IjMiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIxNCIgeT0iMTQiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIzIiB5PSIxNCIgd2lkdGg9IjciIGhlaWdodD0iNyIgcng9IjEuNSIvPjwvc3ZnPg==");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iNyIgaGVpZ2h0PSI3IiByeD0iMS41Ii8+PHJlY3QgeD0iMTQiIHk9IjMiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIxNCIgeT0iMTQiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIzIiB5PSIxNCIgd2lkdGg9IjciIGhlaWdodD0iNyIgcng9IjEuNSIvPjwvc3ZnPg==");
     }
 
-    /* 2. Expense (Wallet / Card) */
+    /* 2. Expense (Credit Card / Wallet) */
     section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(2)::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIyIiB5PSI1IiB3aWR0aD0iMjAiIGhlaWdodD0iMTQiIHJ4PSIyIi8+PGxpbmUgeDE9IjIiIHkxPSIxMCIgeDI9IjIyIiB5Mj0iMTAiLz48L3N2Zz4=");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIyIiB5PSI1IiB3aWR0aD0iMjAiIGhlaWdodD0iMTQiIHJ4PSIyIi8+PGxpbmUgeDE9IjIiIHkxPSIxMCIgeDI9IjIyIiB5Mj0iMTAiLz48L3N2Zz4=");
@@ -268,6 +273,8 @@ st.markdown(
     }
 
     /* Hover Tooltip Titles */
+
+    /* Hover Tooltip Titles */
     section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(1)::after { content: "Overview"; }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(2)::after { content: "Expense"; }
     section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(3)::after { content: "Investment"; }
@@ -305,6 +312,7 @@ with st.sidebar:
         ],
         label_visibility="collapsed",
     )
+
 
 def style_fig(fig, height=340):
     fig.update_layout(
