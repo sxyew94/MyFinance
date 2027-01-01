@@ -2226,7 +2226,7 @@ elif active_page == "🏦  CPF":
         with cpf_right:
             st.markdown(
                 "<div style='color:#F5F5F5; font-size:1.15rem; font-weight:700; margin-bottom: 8px;'>"
-                "Avg Monthly CON (12M)"
+                "Avg Monthly Contribution (12M)"
                 "</div>",
                 unsafe_allow_html=True,
             )
@@ -2271,7 +2271,7 @@ elif active_page == "🏦  CPF":
         # ==========================================
         st.markdown(
             "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-top: 22px; margin-bottom: 8px;'>"
-            "Annual CPF Movements by Code (Excluding CON & BAL)"
+            "Annual CPF Movements"
             "</div>",
             unsafe_allow_html=True,
         )
