@@ -789,9 +789,11 @@ if active_page == "📊  Overview":
                 return f"{mos} mos"
 
             milestone_rows = []
-            prev_dt = start_dt
+            # Start measuring intervals from the first recorded milestone (S$100k)
+            first_hit = ms_df[ms_df[val_col] >= step]
+            prev_dt = first_hit.iloc[0]["month_year"] if not first_hit.empty else start_dt
 
-            for target in range(step, max_tier + step, step):
+            for target in range(step * 2, max_tier + step, step):
                 hit_rows = ms_df[ms_df[val_col] >= target]
                 if not hit_rows.empty:
                     hit_row = hit_rows.iloc[0]
@@ -812,6 +814,7 @@ if active_page == "📊  Overview":
                         "Total_Str": fmt_duration(total_mos),
                     })
                     prev_dt = hit_dt
+
 
             # ==========================================
             # Forecast Next S$100k Milestone (Salary + Expenses + CPF + Investment Returns)
