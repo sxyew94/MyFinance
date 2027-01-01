@@ -2101,21 +2101,6 @@ elif active_page == "📈  Investment":
                         st.plotly_chart(fig_pc_pie, use_container_width=True, config={"displayModeBar": False})
 
 elif active_page == "🏦  CPF":
-    # Page Title & Subtitle
-    st.markdown(
-        """
-        <div style="margin-bottom: 16px;">
-            <div style="color: #F5F5F5; font-size: 2.0rem; font-weight: 800; line-height: 1.15;">
-                CPF
-            </div>
-            <div style="color: #A3A3A3; font-size: 0.95rem; margin-top: 2px;">
-                Planning Retirement
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
     if not cpf_cum_df.empty and not cpf_breakdown_df.empty:
         # 1. Prepare Cumulative CPF Data (Last 12 Months)
         cum_df = cpf_cum_df.copy()
@@ -2127,6 +2112,42 @@ elif active_page == "🏦  CPF":
         last_12_months = valid_months[-12:] if len(valid_months) >= 12 else valid_months
         cum_12m = cum_df[cum_df["month_year"].isin(last_12_months)].copy()
 
+        # Latest Total Current CPF for Hero Metric
+        latest_month = valid_months[-1]
+        latest_cpf_total = cum_df[cum_df["month_year"] == latest_month]["Cumulative_Amount"].sum()
+        latest_month_label = pd.Timestamp(latest_month).strftime("%b %Y")
+
+        # Page Title & Subtitle (Left) + Main Hero Metric: Total Current CPF (Right)
+        hdr_left, hdr_right = st.columns([2.2, 1])
+        with hdr_left:
+            st.markdown(
+                """
+                <div style="margin-bottom: 12px;">
+                    <div style="color: #F5F5F5; font-size: 2.0rem; font-weight: 800; line-height: 1.15;">
+                        CPF
+                    </div>
+                    <div style="color: #A3A3A3; font-size: 0.95rem; margin-top: 2px;">
+                        Planning Retirement
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with hdr_right:
+            st.markdown(
+                f"""
+                <div style="background-color: #181818; border-radius: 12px; padding: 12px 18px; margin-bottom: 12px; text-align: right;">
+                    <div style="color: #A3A3A3; font-size: 0.82rem; font-weight: 500;">
+                        Total Current CPF ({latest_month_label})
+                    </div>
+                    <div style="color: #1DB954; font-size: 2.0rem; font-weight: 800; line-height: 1.15; margin-top: 2px;">
+                        S${latest_cpf_total:,.2f}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
         # 2. Prepare Breakdown Data (summary.csv) for CON & Other Movements
         brk_df = cpf_breakdown_df.copy()
         brk_df["month_year"] = pd.to_datetime(brk_df["month_year"])
@@ -2135,9 +2156,9 @@ elif active_page == "🏦  CPF":
         brk_df["Amount"] = pd.to_numeric(brk_df["Amount"], errors="coerce").fillna(0.0)
 
         # ==========================================
-        # ROW 1: 12-Month Stacked Bar (Wider Left) | Narrow Avg CON KPIs (Right)
+        # ROW 1: 12-Month Stacked Bar (Wide Left) | Extra-Narrow Avg CON KPIs (Right)
         # ==========================================
-        cpf_left, cpf_right = st.columns([2.8, 1], gap="medium")
+        cpf_left, cpf_right = st.columns([3.4, 1], gap="medium")
 
         with cpf_left:
             st.markdown(
@@ -2174,7 +2195,6 @@ elif active_page == "🏦  CPF":
 
                 fig_cpf_stack = go.Figure()
 
-                # Add OA, SA, MA bars with larger bold value labels ONLY on the last month
                 for acct in ["OA", "SA", "MA"]:
                     last_val_str = f"<b>S${piv_cum[acct].iloc[-1]:,.0f}</b>"
                     seg_labels = [""] * (n_bars - 1) + [last_val_str]
@@ -2193,7 +2213,6 @@ elif active_page == "🏦  CPF":
                         )
                     )
 
-                # Combined Total label above the last bar
                 latest_tot = piv_cum["Total"].iloc[-1]
                 fig_cpf_stack.add_trace(
                     go.Scatter(
@@ -2225,8 +2244,8 @@ elif active_page == "🏦  CPF":
 
         with cpf_right:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.15rem; font-weight:700; margin-bottom: 8px;'>"
-                "Avg Monthly Contribution (12M)"
+                "<div style='color:#F5F5F5; font-size:1.1rem; font-weight:700; margin-bottom: 8px;'>"
+                "Avg Monthly CON (12M)"
                 "</div>",
                 unsafe_allow_html=True,
             )
@@ -2254,14 +2273,14 @@ elif active_page == "🏦  CPF":
 
             for title, val, pct, accent_col in con_cards:
                 pct_badge = (
-                    f"<span style='color: {accent_col}; font-size: 0.92rem; font-weight: 600; margin-left: 6px;'>({pct:.1f}%)</span>"
+                    f"<span style='color: {accent_col}; font-size: 0.85rem; font-weight: 600; margin-left: 4px;'>({pct:.1f}%)</span>"
                     if pct is not None
                     else ""
                 )
                 st.markdown(
-                    f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 11px 14px; margin-bottom: 10px;'>"
-                    f"  <div style='color: #A3A3A3; font-size: 0.78rem; margin-bottom: 2px;'>{title}</div>"
-                    f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700;'>S${val:,.2f}{pct_badge}</div>"
+                    f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 10px 12px; margin-bottom: 9px;'>"
+                    f"  <div style='color: #A3A3A3; font-size: 0.75rem; margin-bottom: 2px;'>{title}</div>"
+                    f"  <div style='color: #F5F5F5; font-size: 1.18rem; font-weight: 700; white-space: nowrap;'>S${val:,.2f}{pct_badge}</div>"
                     f"</div>",
                     unsafe_allow_html=True,
                 )
