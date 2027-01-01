@@ -1105,12 +1105,11 @@ elif active_page == "💸  Expense":
                     st.session_state["exp_sel_month"] = new_mo
                     st.rerun()
 
-            # 2. Monthly Avg Spend by Category (Vertical Bars + Green Last-Year Benchmark Lines) + YoY Metrics Below
+            # 2. Monthly Avg Spend by Category (Vertical Bars + Green Benchmark Lines) + YoY Metrics Below
             if sel_mo:
                 cat_base_df = curr_yr_all[curr_yr_all["month_year"].dt.strftime("%b %Y") == sel_mo].copy()
                 cat_divisor = 1
             else:
-                # Include current month (<= current_month_start) so Jan 2027 shows up
                 cat_base_df = curr_yr_all[curr_yr_all["month_year"] <= current_month_start].copy()
                 cat_divisor = max(cat_base_df["month_year"].nunique(), 1)
 
@@ -1125,12 +1124,20 @@ elif active_page == "💸  Expense":
 
             yoy_lookup = {}
             if prev_months_count > 0:
-                curr_all_completed = expense_df[
-                    (expense_df["Year"] == selected_exp_year) & (expense_df["month_year"] <= current_month_start)
-                ]
-                prev_all_completed = expense_df[
-                    (expense_df["Year"] == (selected_exp_year - 1)) & (expense_df["month_year"] < current_month_start)
-                ]
+                if selected_exp_year == "Last 12 Months":
+                    curr_all_completed = curr_yr_all.copy()
+                    prior_12_set = set(prior_12_df["month_year"])
+                    prev_all_completed = expense_df[expense_df["month_year"].isin(prior_12_set)].copy()
+                    comp_period_label = "Prior 12M"
+                else:
+                    curr_all_completed = expense_df[
+                        (expense_df["Year"] == selected_exp_year) & (expense_df["month_year"] <= current_month_start)
+                    ]
+                    prev_all_completed = expense_df[
+                        (expense_df["Year"] == (selected_exp_year - 1)) & (expense_df["month_year"] < current_month_start)
+                    ]
+                    comp_period_label = str(selected_exp_year - 1)
+
                 c_mo_n = max(curr_all_completed["month_year"].nunique(), 1)
                 p_mo_n = max(prev_all_completed["month_year"].nunique(), 1)
 
