@@ -103,7 +103,7 @@ st.markdown(
     }
 
     /* ==========================================
-       Floating Vertical Icon Dock (Distinct Green Icons + No Vertical Line)
+       Floating Vertical Icon Dock (Distinct Green Icons + Main Page Visible)
        ========================================== */
     section[data-testid="stSidebar"] {
         background-color: transparent !important;
@@ -136,13 +136,11 @@ st.markdown(
         align-items: center;
     }
 
-    /* Hide default Streamlit sidebar header, collapse button & vertical resize line */
+    /* Hide ONLY sidebar header, collapse button & resize handle (NEVER + div!) */
     [data-testid="stSidebarHeader"],
     [data-testid="collapsedControl"],
-    [data-testid="stSidebarResizeHandle"],
-    section[data-testid="stSidebar"] + div {
+    [data-testid="stSidebarResizeHandle"] {
         display: none !important;
-        border: none !important;
     }
 
     /* Center radio buttons vertically */
@@ -217,31 +215,36 @@ st.markdown(
     }
 
     /* 1. Overview (4-Square Grid) */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(1)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(1)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(1) label::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iNyIgaGVpZ2h0PSI3IiByeD0iMS41Ii8+PHJlY3QgeD0iMTQiIHk9IjMiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIxNCIgeT0iMTQiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIzIiB5PSIxNCIgd2lkdGg9IjciIGhlaWdodD0iNyIgcng9IjEuNSIvPjwvc3ZnPg==");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iNyIgaGVpZ2h0PSI3IiByeD0iMS41Ii8+PHJlY3QgeD0iMTQiIHk9IjMiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIxNCIgeT0iMTQiIHdpZHRoPSI3IiBoZWlnaHQ9IjciIHJ4PSIxLjUiLz48cmVjdCB4PSIzIiB5PSIxNCIgd2lkdGg9IjciIGhlaWdodD0iNyIgcng9IjEuNSIvPjwvc3ZnPg==");
     }
 
-    /* 2. Expense (Credit Card / Wallet) */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(2)::before {
+    /* 2. Expense (Wallet / Card) */
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(2)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(2) label::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIyIiB5PSI1IiB3aWR0aD0iMjAiIGhlaWdodD0iMTQiIHJ4PSIyIi8+PGxpbmUgeDE9IjIiIHkxPSIxMCIgeDI9IjIyIiB5Mj0iMTAiLz48L3N2Zz4=");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIyIiB5PSI1IiB3aWR0aD0iMjAiIGhlaWdodD0iMTQiIHJ4PSIyIi8+PGxpbmUgeDE9IjIiIHkxPSIxMCIgeDI9IjIyIiB5Mj0iMTAiLz48L3N2Zz4=");
     }
 
     /* 3. Investment (Bar Chart) */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(3)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(3)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(3) label::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PGxpbmUgeDE9IjE4IiB5MT0iMjAiIHgyPSIxOCIgeTI9IjEwIi8+PGxpbmUgeDE9IjEyIiB5MT0iMjAiIHgyPSIxMiIgeTI9IjQiLz48bGluZSB4MT0iNiIgeTE9IjIwIiB4Mj0iNiIgeTI9IjE0Ii8+PC9zdmc+");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PGxpbmUgeDE9IjE4IiB5MT0iMjAiIHgyPSIxOCIgeTI9IjEwIi8+PGxpbmUgeDE9IjEyIiB5MT0iMjAiIHgyPSIxMiIgeTI9IjQiLz48bGluZSB4MT0iNiIgeTE9IjIwIiB4Mj0iNiIgeTI9IjE0Ii8+PC9zdmc+");
     }
 
     /* 4. CPF (Bank / Pillars) */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(4)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(4)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(4) label::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwb2x5Z29uIHBvaW50cz0iMTIgMiAyIDcgMjIgNyAxMiAyIi8+PGxpbmUgeDE9IjYiIHkxPSIxMCIgeDI9IjYiIHkyPSIxOCIvPjxsaW5lIHgxPSIxMCIgeTE9IjEwIiB4Mj0iMTAiIHkyPSIxOCIvPjxsaW5lIHgxPSIxNCIgeTE9IjEwIiB4Mj0iMTQiIHkyPSIxOCIvPjxsaW5lIHgxPSIxOCIgeTE9IjEwIiB4Mj0iMTgiIHkyPSIxOCIvPjxsaW5lIHgxPSIzIiB5MT0iMjEiIHgyPSIyMSIgeTI9IjIxIi8+PC9zdmc+");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwb2x5Z29uIHBvaW50cz0iMTIgMiAyIDcgMjIgNyAxMiAyIi8+PGxpbmUgeDE9IjYiIHkxPSIxMCIgeDI9IjYiIHkyPSIxOCIvPjxsaW5lIHgxPSIxMCIgeTE9IjEwIiB4Mj0iMTAiIHkyPSIxOCIvPjxsaW5lIHgxPSIxNCIgeTE9IjEwIiB4Mj0iMTQiIHkyPSIxOCIvPjxsaW5lIHgxPSIxOCIgeTE9IjEwIiB4Mj0iMTgiIHkyPSIxOCIvPjxsaW5lIHgxPSIzIiB5MT0iMjEiIHgyPSIyMSIgeTI9IjIxIi8+PC9zdmc+");
     }
 
     /* 5. Projection (House) */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(5)::before {
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(5)::before,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(5) label::before {
         -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0zIDlsOS03IDkgN3YxMWEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnoiLz48cG9seWxpbmUgcG9pbnRzPSI5IDIyIDkgMTIgMTUgMTIgMTUgMjIiLz48L3N2Zz4=");
         mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0zIDlsOS03IDkgN3YxMWEyIDIgMCAwIDEtMiAySDVhMiAyIDAgMCAxLTItMnoiLz48cG9seWxpbmUgcG9pbnRzPSI5IDIyIDkgMTIgMTUgMTIgMTUgMjIiLz48L3N2Zz4=");
     }
@@ -273,13 +276,16 @@ st.markdown(
     }
 
     /* Hover Tooltip Titles */
-
-    /* Hover Tooltip Titles */
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(1)::after { content: "Overview"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(2)::after { content: "Expense"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(3)::after { content: "Investment"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(4)::after { content: "CPF"; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:nth-of-type(5)::after { content: "Projection"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(1)::after,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(1) label::after { content: "Overview"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(2)::after,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(2) label::after { content: "Expense"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(3)::after,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(3) label::after { content: "Investment"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(4)::after,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(4) label::after { content: "CPF"; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(5)::after,
+    section[data-testid="stSidebar"] div[role="radiogroup"] > *:nth-child(5) label::after { content: "Projection"; }
     </style>
     """,
     unsafe_allow_html=True,
