@@ -1108,12 +1108,13 @@ elif active_page == "💸  Expense":
                     st.session_state["exp_sel_month"] = new_mo
                     st.rerun()
 
-                        # 2. Monthly Avg Spend by Category (Vertical Bars + Green Last-Year Benchmark Lines) + YoY Metrics Below
+            # 2. Monthly Avg Spend by Category (Vertical Bars + Green Last-Year Benchmark Lines) + YoY Metrics Below
             if sel_mo:
                 cat_base_df = curr_yr_all[curr_yr_all["month_year"].dt.strftime("%b %Y") == sel_mo].copy()
                 cat_divisor = 1
             else:
-                cat_base_df = curr_yr_all[curr_yr_all["month_year"] < current_month_start].copy()
+                # Include current month (<= current_month_start) so Jan 2027 shows up
+                cat_base_df = curr_yr_all[curr_yr_all["month_year"] <= current_month_start].copy()
                 cat_divisor = max(cat_base_df["month_year"].nunique(), 1)
 
             cat_summary = (
@@ -1128,7 +1129,7 @@ elif active_page == "💸  Expense":
             yoy_lookup = {}
             if prev_months_count > 0:
                 curr_all_completed = expense_df[
-                    (expense_df["Year"] == selected_exp_year) & (expense_df["month_year"] < current_month_start)
+                    (expense_df["Year"] == selected_exp_year) & (expense_df["month_year"] <= current_month_start)
                 ]
                 prev_all_completed = expense_df[
                     (expense_df["Year"] == (selected_exp_year - 1)) & (expense_df["month_year"] < current_month_start)
