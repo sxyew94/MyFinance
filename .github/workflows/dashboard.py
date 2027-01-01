@@ -1900,9 +1900,9 @@ elif active_page == "📈  Investment":
             if mask_f_na.any():
                 opt_df.loc[mask_f_na, "fill_dt"] = pd.to_datetime(fill_raw.loc[mask_f_na], errors="coerce")
 
-            # Keep only actual option trades with valid Put/Call and fill date for charts
+            # Keep only actual option trades with valid Put/Call and Expiration Date
             opt_mo_df = opt_df[
-                opt_df["fill_dt"].notna() & opt_df["opt_type_clean"].isin(["P", "C"])
+                opt_df["exp_dt"].notna() & opt_df["opt_type_clean"].isin(["P", "C"])
             ].copy()
 
             # Sort table by latest expiration date first
@@ -1977,9 +1977,9 @@ elif active_page == "📈  Investment":
                     unsafe_allow_html=True,
                 )
 
-                # Top Chart: Monthly & Cumulative Option P&L
+                # Top Chart: Monthly & Cumulative Option P&L (by Expiration Month)
                 if not opt_mo_df.empty:
-                    opt_mo_df["month_year"] = opt_mo_df["fill_dt"].dt.to_period("M").dt.to_timestamp()
+                    opt_mo_df["month_year"] = opt_mo_df["exp_dt"].dt.to_period("M").dt.to_timestamp()
                     monthly_opt = (
                         opt_mo_df.groupby("month_year", as_index=False)["pl_num"]
                         .sum()
