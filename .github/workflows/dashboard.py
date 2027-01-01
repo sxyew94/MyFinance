@@ -2391,7 +2391,7 @@ elif active_page == "🏦  CPF":
     else:
         st.warning("CPF datasets (`cpf_grouped_monthly.csv` or `summary.csv`) are empty.")
 
-elif active_page == "🔮  Projection":  # Replace with your exact Projection page/tab check
+elif active_page == "📋  Projection":  # Replace with your exact Projection page/tab check
     # Section Title & Subtitle
     st.markdown(
         "<div style='margin-bottom: 14px;'>"
