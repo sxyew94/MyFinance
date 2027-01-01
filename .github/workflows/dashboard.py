@@ -174,7 +174,7 @@ with st.sidebar:
             "💸  Expense",
             "📈  Investment",
             "🏦  CPF",
-            "📋  Key Metrics",
+            "📋  Projection",
         ],
         label_visibility="collapsed",
     )
@@ -2391,3 +2391,224 @@ elif active_page == "🏦  CPF":
     else:
         st.warning("CPF datasets (`cpf_grouped_monthly.csv` or `summary.csv`) are empty.")
 
+elif active_page == "🔮  Projection":  # Replace with your exact Projection page/tab check
+    # Section Title & Subtitle
+    st.markdown(
+        "<div style='margin-bottom: 14px;'>"
+        "  <div style='color: #F5F5F5; font-size: 2.0rem; font-weight: 800; line-height: 1.15;'>Projection</div>"
+        "  <div style='color: #A3A3A3; font-size: 0.95rem; margin-top: 2px;'>HDB Home Affordability & Capital Planning</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    # 1. Auto-extract latest CPF OA Balance & 12M Avg OA CON directly from CPF dataframes
+    default_oa_bal = 0.0
+    default_oa_con = 0.0
+
+    if not cpf_cum_df.empty:
+        c_df = cpf_cum_df.copy()
+        c_df["month_year"] = pd.to_datetime(c_df["month_year"])
+        c_df["Account_Type"] = c_df["Account_Type"].astype(str).str.strip().str.upper()
+        c_df["Cumulative_Amount"] = pd.to_numeric(c_df["Cumulative_Amount"], errors="coerce").fillna(0.0)
+
+        valid_cpf_mos = sorted(c_df["month_year"].dropna().unique())
+        if valid_cpf_mos:
+            latest_cpf_mo = valid_cpf_mos[-1]
+            default_oa_bal = float(
+                c_df[(c_df["month_year"] == latest_cpf_mo) & (c_df["Account_Type"] == "OA")]["Cumulative_Amount"].sum()
+            )
+            last_12_cpf_mos = valid_cpf_mos[-12:]
+
+            if not cpf_breakdown_df.empty:
+                b_df = cpf_breakdown_df.copy()
+                b_df["month_year"] = pd.to_datetime(b_df["month_year"])
+                b_df["Code"] = b_df["Code"].astype(str).str.strip().str.upper()
+                b_df["Account_Type"] = b_df["Account_Type"].astype(str).str.strip().str.upper()
+                b_df["Amount"] = pd.to_numeric(b_df["Amount"], errors="coerce").fillna(0.0)
+
+                oa_con_12m = b_df[
+                    (b_df["month_year"].isin(last_12_cpf_mos))
+                    & (b_df["Code"] == "CON")
+                    & (b_df["Account_Type"] == "OA")
+                ]["Amount"].sum()
+                default_oa_con = float(oa_con_12m / max(len(last_12_cpf_mos), 1))
+
+    # 2. Auto-extract Cash, Investment Portfolio, 12M Avg Salary & 12M Avg Expenses
+    latest_mo_row = monthly_df.sort_values("month_year").iloc[-1] if not monthly_df.empty else pd.Series(dtype=float)
+    default_cash = float(latest_mo_row.get("saving", 0.0) + max(latest_mo_row.get("ending_cash_balance", 0.0), 0.0))
+    default_inv = float(latest_mo_row.get("ending_total_assets", 0.0))
+
+    recent_12_exp = exp_monthly_df.sort_values("month_year").tail(12) if not exp_monthly_df.empty else pd.DataFrame()
+    default_salary = (
+        float(recent_12_exp["salary"].replace(0, pd.NA).dropna().mean())
+        if not recent_12_exp.empty and recent_12_exp["salary"].notna().any()
+        else float(latest_mo_row.get("salary", 5000.0))
+    )
+    default_expense = (
+        float(recent_12_exp["Total_Expense"].mean())
+        if not recent_12_exp.empty
+        else float(latest_mo_row.get("Total_Expense", 2000.0))
+    )
+
+    # ==========================================
+    # HDB Home Affordability Calculator (2.6% HDB Interest)
+    # ==========================================
+    st.markdown(
+        "<div style='color:#F5F5F5; font-size:1.25rem; font-weight:700; margin-top: 8px; margin-bottom: 12px;'>"
+        "HDB Affordability Calculator (2.6% HDB Loan)"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    calc_left, calc_right = st.columns([1.15, 1.35], gap="large")
+
+    with calc_left:
+        c1, c2 = st.columns(2)
+        with c1:
+            in_salary = st.number_input("Gross Monthly Salary (S$)", min_value=0.0, value=round(default_salary, 2), step=200.0, key="proj_sal")
+            in_oa_bal = st.number_input("Current CPF OA Balance (S$)", min_value=0.0, value=round(default_oa_bal, 2), step=1000.0, key="proj_oa_bal")
+            in_cash = st.number_input("Current Cash Savings (S$)", min_value=0.0, value=round(default_cash, 2), step=1000.0, key="proj_cash")
+        with c2:
+            in_expense = st.number_input("Avg Monthly Expense 12M (S$)", min_value=0.0, value=round(default_expense, 2), step=100.0, key="proj_exp")
+            in_oa_con = st.number_input("Avg Monthly OA CON 12M (S$)", min_value=0.0, value=round(default_oa_con, 2), step=100.0, key="proj_oa_con")
+            tenure_yrs = st.slider("HDB Loan Tenure (Years)", min_value=5, max_value=25, value=25, step=1, key="proj_tenure")
+
+        st.markdown(
+            f"<div style='color:#D4D4D4; font-size:0.88rem; margin-top: 8px;'>"
+            f"Investment Portfolio Available: <b>S${default_inv:,.2f}</b>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        liq_pct = st.slider(
+            "Liquidate Investment Portfolio (%)",
+            min_value=0,
+            max_value=100,
+            value=20,
+            step=5,
+            key="proj_liq_slider",
+            help="Slide to simulate cashing out part of your investments for downpayment & Buyer's Stamp Duty.",
+        )
+
+        enforce_cashflow = st.checkbox(
+            "Cap mortgage so total expenses + mortgage ≤ Salary",
+            value=True,
+            key="proj_cf_cap",
+            help="Ensures your monthly budget stays cash-flow positive after paying both expenses and mortgage.",
+        )
+
+    # Core Affordability Calculations (2.6% HDB Interest, 30% MSR, 75% LTV, Tiered BSD)
+    hdb_rate = 0.026
+    r_mo = hdb_rate / 12.0
+    n_mo = tenure_yrs * 12
+
+    msr_limit_pmt = 0.30 * in_salary
+    if enforce_cashflow:
+        net_cash_surplus = max(in_salary - in_expense, 0.0)
+        max_monthly_pmt = min(msr_limit_pmt, net_cash_surplus + in_oa_con)
+    else:
+        max_monthly_pmt = msr_limit_pmt
+
+    max_loan_by_income = (
+        max_monthly_pmt * (1 - (1 + r_mo) ** (-n_mo)) / r_mo
+        if max_monthly_pmt > 0
+        else 0.0
+    )
+
+    liq_amount = default_inv * (liq_pct / 100.0)
+    total_upfront_funds = in_oa_bal + in_cash + liq_amount
+
+    def calc_sg_bsd(price):
+        if price <= 0:
+            return 0.0
+        tiers = [
+            (180000, 0.01),
+            (180000, 0.02),
+            (640000, 0.03),
+            (500000, 0.04),
+            (1500000, 0.05),
+        ]
+        bsd = 0.0
+        rem = price
+        for cap, rate in tiers:
+            taxable = min(rem, cap)
+            bsd += taxable * rate
+            rem -= taxable
+            if rem <= 0:
+                break
+        if rem > 0:
+            bsd += rem * 0.06
+        return bsd
+
+    low, high = 0.0, 5_000_000.0
+    for _ in range(50):
+        mid = (low + high) / 2.0
+        req_loan = min(max_loan_by_income, 0.75 * mid)
+        req_downpayment = mid - req_loan
+        req_bsd = calc_sg_bsd(mid)
+        if (req_downpayment + req_bsd) <= total_upfront_funds:
+            low = mid
+        else:
+            high = mid
+
+    max_house_price = low
+    final_loan = min(max_loan_by_income, 0.75 * max_house_price)
+    final_downpayment = max_house_price - final_loan
+    final_bsd = calc_sg_bsd(max_house_price)
+    actual_monthly_pmt = (
+        final_loan * r_mo / (1 - (1 + r_mo) ** (-n_mo))
+        if final_loan > 0
+        else 0.0
+    )
+    cash_topup_mo = max(actual_monthly_pmt - in_oa_con, 0.0)
+    binding_constraint = (
+        "Monthly Income / MSR Limit (30%)"
+        if max_loan_by_income < 0.75 * max_house_price
+        else "Upfront Cash & CPF Downpayment (25% LTV + BSD)"
+    )
+
+    with calc_right:
+        st.markdown(
+            f"<div style='background-color: #181818; border-left: 5px solid #1DB954; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px;'>"
+            f"  <div style='color: #A3A3A3; font-size: 0.88rem; margin-bottom: 4px;'>Maximum Affordable HDB Price</div>"
+            f"  <div style='color: #1DB954; font-size: 2.5rem; font-weight: 800; line-height: 1.1;'>S${max_house_price:,.0f}</div>"
+            f"  <div style='color: #A3A3A3; font-size: 0.8rem; margin-top: 6px;'>Limiting Factor: <span style='color: #F5F5F5; font-weight: 600;'>{binding_constraint}</span></div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+        m1, m2 = st.columns(2, gap="small")
+        with m1:
+            st.markdown(
+                f"<div style='background-color: #181818; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;'>"
+                f"  <div style='color: #A3A3A3; font-size: 0.78rem;'>HDB Loan Amount (2.6%)</div>"
+                f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700;'>S${final_loan:,.0f}</div>"
+                f"  <div style='color: #38BDF8; font-size: 0.78rem; margin-top: 2px;'>{(final_loan / max_house_price * 100 if max_house_price > 0 else 0):.1f}% LTV</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                f"<div style='background-color: #181818; border-radius: 10px; padding: 12px 14px;'>"
+                f"  <div style='color: #A3A3A3; font-size: 0.78rem;'>Monthly Mortgage</div>"
+                f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700;'>S${actual_monthly_pmt:,.2f}/mo</div>"
+                f"  <div style='color: #A3A3A3; font-size: 0.78rem; margin-top: 2px;'>OA covers S${min(actual_monthly_pmt, in_oa_con):,.0f} • Cash top-up S${cash_topup_mo:,.0f}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+
+        with m2:
+            st.markdown(
+                f"<div style='background-color: #181818; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;'>"
+                f"  <div style='color: #A3A3A3; font-size: 0.78rem;'>Total Upfront Funds Used</div>"
+                f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700;'>S${(final_downpayment + final_bsd):,.0f}</div>"
+                f"  <div style='color: #F59E0B; font-size: 0.78rem; margin-top: 2px;'>Downpayment S${final_downpayment:,.0f} + BSD S${final_bsd:,.0f}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                f"<div style='background-color: #181818; border-radius: 10px; padding: 12px 14px;'>"
+                f"  <div style='color: #A3A3A3; font-size: 0.78rem;'>Investments Liquidated ({liq_pct}%)</div>"
+                f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700;'>S${liq_amount:,.0f}</div>"
+                f"  <div style='color: #1DB954; font-size: 0.78rem; margin-top: 2px;'>Remaining Portfolio: S${(default_inv - liq_amount):,.0f}</div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
