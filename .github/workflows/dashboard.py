@@ -2112,11 +2112,20 @@ elif active_page == "🏦  CPF":
         last_12_months = valid_months[-12:] if len(valid_months) >= 12 else valid_months
         cum_12m = cum_df[cum_df["month_year"].isin(last_12_months)].copy()
 
-        # Latest Total Current CPF & 12-Month Change
+        # Latest Total Current CPF & Individual Account Balances
         latest_month = valid_months[-1]
-        latest_cpf_total = cum_df[cum_df["month_year"] == latest_month]["Cumulative_Amount"].sum()
+        latest_sub = cum_df[cum_df["month_year"] == latest_month]
+        latest_oa = latest_sub[latest_sub["Account_Type"] == "OA"]["Cumulative_Amount"].sum()
+        latest_sa = latest_sub[latest_sub["Account_Type"] == "SA"]["Cumulative_Amount"].sum()
+        latest_ma = latest_sub[latest_sub["Account_Type"] == "MA"]["Cumulative_Amount"].sum()
+        latest_cpf_total = latest_oa + latest_sa + latest_ma
         latest_month_label = pd.Timestamp(latest_month).strftime("%b %Y")
 
+        oa_share = (latest_oa / latest_cpf_total * 100) if latest_cpf_total > 0 else 0.0
+        sa_share = (latest_sa / latest_cpf_total * 100) if latest_cpf_total > 0 else 0.0
+        ma_share = (latest_ma / latest_cpf_total * 100) if latest_cpf_total > 0 else 0.0
+
+        # 12-Month Change
         base_month = valid_months[-13] if len(valid_months) >= 13 else valid_months[0]
         base_cpf_total = cum_df[cum_df["month_year"] == base_month]["Cumulative_Amount"].sum()
         base_month_label = pd.Timestamp(base_month).strftime("%b %Y")
@@ -2158,83 +2167,89 @@ elif active_page == "🏦  CPF":
 
         # Page Title & Subtitle
         st.markdown(
-            """
-            <div style="margin-bottom: 12px;">
-                <div style="color: #F5F5F5; font-size: 2.0rem; font-weight: 800; line-height: 1.15;">
-                    CPF
-                </div>
-                <div style="color: #A3A3A3; font-size: 0.95rem; margin-top: 2px;">
-                    Planning Retirement
-                </div>
-            </div>
-            """,
+            "<div style='margin-bottom: 12px;'>"
+            "  <div style='color: #F5F5F5; font-size: 2.0rem; font-weight: 800; line-height: 1.15;'>CPF</div>"
+            "  <div style='color: #A3A3A3; font-size: 0.95rem; margin-top: 2px;'>Planning Retirement</div>"
+            "</div>",
             unsafe_allow_html=True,
         )
 
         # ==========================================
-        # ROW 1: Borderless Main Metric (Left) Inline with Avg Monthly CON Cards (Right)
+        # ROW 1: Borderless Total Current CPF (Left) | Current OA, SA, MA Balances (Right)
         # ==========================================
-        top_left, top_right = st.columns([1.2, 2.4], gap="medium")
+        top_left, top_right = st.columns([1.25, 2.35], gap="medium")
 
         with top_left:
             st.markdown(
-                f"""
-                <div style="padding: 4px 2px; margin-bottom: 14px;">
-                    <div style="color: #A3A3A3; font-size: 0.92rem; font-weight: 500; margin-bottom: 4px;">
-                        Total Current CPF ({latest_month_label})
-                    </div>
-                    <div style="color: #F5F5F5; font-size: 2.65rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;">
-                        S${latest_cpf_total:,.2f}
-                    </div>
-                    <div style="display: inline-block; background-color: {delta_bg}; color: {delta_col}; border-radius: 6px; padding: 4px 10px; font-size: 0.83rem; font-weight: 600;">
-                        {delta_arrow} {delta_str}
-                    </div>
-                </div>
-                """,
+                f"<div style='padding: 4px 2px; margin-bottom: 14px;'>"
+                f"  <div style='color: #A3A3A3; font-size: 0.92rem; font-weight: 500; margin-bottom: 4px;'>Total Current CPF ({latest_month_label})</div>"
+                f"  <div style='color: #F5F5F5; font-size: 2.65rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;'>S${latest_cpf_total:,.2f}</div>"
+                f"  <div style='display: inline-block; background-color: {delta_bg}; color: {delta_col}; border-radius: 6px; padding: 4px 10px; font-size: 0.83rem; font-weight: 600;'>{delta_arrow} {delta_str}</div>"
+                f"</div>",
                 unsafe_allow_html=True,
             )
 
         with top_right:
             st.markdown(
-                "<div style='color:#A3A3A3; font-size:0.85rem; font-weight:600; margin-bottom: 6px;'>"
-                "Avg Monthly Contribution (12M)"
-                "</div>",
+                f"<div style='color:#A3A3A3; font-size:0.85rem; font-weight:600; margin-bottom: 6px;'>Account Balances ({latest_month_label})</div>",
                 unsafe_allow_html=True,
             )
-            con_cols = st.columns(4, gap="small")
-            con_cards = [
-                ("Total CON", avg_total_con, None, "#F5F5F5"),
-                ("OA", avg_oa, pct_oa, "#1DB954"),
-                ("SA", avg_sa, pct_sa, "#38BDF8"),
-                ("MA", avg_ma, pct_ma, "#F59E0B"),
+            bal_cols = st.columns(3, gap="small")
+            bal_cards = [
+                ("Ordinary Account (OA)", latest_oa, oa_share, "#1DB954"),
+                ("Special Account (SA)", latest_sa, sa_share, "#38BDF8"),
+                ("MediSave Account (MA)", latest_ma, ma_share, "#F59E0B"),
             ]
 
-            for idx, (title, val, pct, accent_col) in enumerate(con_cards):
-                pct_html = (
-                    f"<div style='color: {accent_col}; font-size: 0.82rem; font-weight: 600; margin-top: 2px;'>{pct:.1f}%</div>"
-                    if pct is not None
-                    else "<div style='font-size: 0.82rem; margin-top: 2px; visibility: hidden;'>-</div>"
-                )
-                with con_cols[idx]:
+            for idx, (title, val, share, accent_col) in enumerate(bal_cards):
+                with bal_cols[idx]:
                     st.markdown(
-                        f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;'>"
-                        f"  <div style='color: #A3A3A3; font-size: 0.76rem; margin-bottom: 2px;'>{title}</div>"
-                        f"  <div style='color: #F5F5F5; font-size: 1.22rem; font-weight: 700; white-space: nowrap;'>S${val:,.2f}</div>"
-                        f"  {pct_html}"
+                        f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;'>"
+                        f"  <div style='color: #A3A3A3; font-size: 0.78rem; margin-bottom: 3px;'>{title}</div>"
+                        f"  <div style='color: #F5F5F5; font-size: 1.38rem; font-weight: 700; white-space: nowrap;'>S${val:,.2f}</div>"
+                        f"  <div style='color: {accent_col}; font-size: 0.82rem; font-weight: 600; margin-top: 2px;'>{share:.1f}% of CPF</div>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
 
         # ==========================================
-        # ROW 2: 12-Month Stacked Bar (Left) | Past 2 Years Movement Table (Right)
+        # ROW 2: Avg Monthly Contribution (12M) Cards Below
+        # ==========================================
+        st.markdown(
+            "<div style='color:#A3A3A3; font-size:0.85rem; font-weight:600; margin-bottom: 6px;'>Avg Monthly Contribution (12M)</div>",
+            unsafe_allow_html=True,
+        )
+        con_cols = st.columns(4, gap="medium")
+        con_cards = [
+            ("Total Monthly CON", avg_total_con, None, "#F5F5F5"),
+            ("Ordinary Account (OA)", avg_oa, pct_oa, "#1DB954"),
+            ("Special Account (SA)", avg_sa, pct_sa, "#38BDF8"),
+            ("MediSave Account (MA)", avg_ma, pct_ma, "#F59E0B"),
+        ]
+
+        for idx, (title, val, pct, accent_col) in enumerate(con_cards):
+            pct_badge = (
+                f"<span style='color: {accent_col}; font-size: 0.88rem; font-weight: 600; margin-left: 6px;'>({pct:.1f}%)</span>"
+                if pct is not None
+                else ""
+            )
+            with con_cols[idx]:
+                st.markdown(
+                    f"<div style='background-color: #181818; border-left: 4px solid {accent_col}; border-radius: 10px; padding: 11px 14px; margin-bottom: 18px;'>"
+                    f"  <div style='color: #A3A3A3; font-size: 0.78rem; margin-bottom: 2px;'>{title}</div>"
+                    f"  <div style='color: #F5F5F5; font-size: 1.3rem; font-weight: 700; white-space: nowrap;'>S${val:,.2f}{pct_badge}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
+        # ==========================================
+        # ROW 3: 12-Month Stacked Bar (Left) | Past 2 Years Movement Table (Right)
         # ==========================================
         bot_left, bot_right = st.columns([1.85, 1], gap="medium")
 
         with bot_left:
             st.markdown(
-                "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-bottom: 8px;'>"
-                "CPF Cumulative Balance (Last 12 Months)"
-                "</div>",
+                "<div style='color:#F5F5F5; font-size:1.2rem; font-weight:700; margin-bottom: 8px;'>CPF Cumulative Balance (Last 12 Months)</div>",
                 unsafe_allow_html=True,
             )
 
@@ -2255,7 +2270,6 @@ elif active_page == "🏦  CPF":
 
                 piv_cum["Total"] = piv_cum["OA"] + piv_cum["SA"] + piv_cum["MA"]
                 x_labels = [dt.strftime("%b %y") for dt in piv_cum.index]
-                n_bars = len(piv_cum)
 
                 acct_colors = {
                     "OA": "#1DB954",
@@ -2265,24 +2279,7 @@ elif active_page == "🏦  CPF":
 
                 fig_cpf_stack = go.Figure()
 
-                for acct in ["OA", "SA", "MA"]:
-                    last_val_str = f"<b>S${piv_cum[acct].iloc[-1]:,.0f}</b>"
-                    seg_labels = [""] * (n_bars - 1) + [last_val_str]
-
-                    fig_cpf_stack.add_trace(
-                        go.Bar(
-                            x=x_labels,
-                            y=piv_cum[acct],
-                            name=acct,
-                            marker_color=acct_colors[acct],
-                            text=seg_labels,
-                            textposition="inside",
-                            insidetextanchor="middle",
-                            textfont=dict(color="#121212", size=13, family="sans-serif"),
-                            hovertemplate=f"<b>{acct}</b> (%{{x}}): S$%{{y:,.2f}}<extra></extra>",
-                        )
-                    )
-
+                # Combined Total label above the last month bar only
                 latest_tot = piv_cum["Total"].iloc[-1]
                 fig_cpf_stack.add_trace(
                     go.Scatter(
