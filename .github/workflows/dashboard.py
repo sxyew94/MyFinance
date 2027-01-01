@@ -273,35 +273,41 @@ def load_data():
         .reset_index(drop=True)
     )
 
-        # 1. Period selector defaulting to "Last 12 Months" (Feb 2026 – Jan 2027)
-        current_month_start = pd.Timestamp.today().to_period("M").to_timestamp()
-        exp_monthly_df["Month_Label"] = exp_monthly_df["month_year"].dt.strftime("%b %Y")
-        expense_df["Year"] = expense_df["month_year"].dt.year
+    # Clean gsheet_expense.csv (KEEPING this current month)
+    expense_df["Date"] = pd.to_datetime(expense_df["Date"], format="%m-%d-%Y", errors="coerce")
+    expense_df["month_year"] = expense_df["Date"].dt.to_period("M").dt.to_timestamp()
+    expense_df["Amount"] = pd.to_numeric(
+        expense_df["Amount"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
+    expense_df = expense_df.dropna(subset=["month_year"]).sort_values("month_year").reset_index(drop=True)
 
-        valid_exp_mo = exp_monthly_df[exp_monthly_df["month_year"] <= current_month_start].sort_values("month_year")
-        avail_years = sorted(valid_exp_mo["month_year"].dt.year.unique(), reverse=True)
+    # Build full monthly expense + salary + expense ratio table (including current month)
+    exp_mo = expense_df.groupby("month_year", as_index=False)["Amount"].sum().rename(columns={"Amount": "Total_Expense"})
 
-        period_options = ["Last 12 Months"] + [int(y) for y in avail_years]
-        selected_exp_year = st.selectbox("Period", options=period_options, index=0, key="exp_year_select")
+    salary_df["Date"] = pd.to_datetime(salary_df["Date"], format="%m-%d-%Y", errors="coerce")
+    salary_df["month_year"] = salary_df["Date"].dt.to_period("M").dt.to_timestamp()
+    salary_df["Amount"] = pd.to_numeric(
+        salary_df["Amount"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
+    sal_mo = salary_df.groupby("month_year", as_index=False)["Amount"].sum().rename(columns={"Amount": "salary"})
 
-        # 2. Slice yr_monthly_df & curr_yr_all based on "Last 12 Months" vs. specific year
-        if selected_exp_year == "Last 12 Months":
-            yr_monthly_df = valid_exp_mo.tail(12).reset_index(drop=True)
-            last_12_set = set(yr_monthly_df["month_year"])
-            curr_yr_all = expense_df[expense_df["month_year"].isin(last_12_set)].copy()
+    er_df["Year"] = pd.to_numeric(er_df["Year"], errors="coerce").astype("Int64")
+    er_df["Expense_Ratio"] = pd.to_numeric(
+        er_df["Expense Ratio"].astype(str).str.replace(r"[^\d\.-]", "", regex=True),
+        errors="coerce",
+    ).fillna(0.0)
 
-            prior_12_df = valid_exp_mo.iloc[max(len(valid_exp_mo) - 24, 0) : max(len(valid_exp_mo) - 12, 0)]
-            prev_months_count = len(prior_12_df)
-            prev_avg_monthly = prior_12_df["Total_Expense"].mean() if prev_months_count > 0 else 0.0
-            comp_label = "prior 12M"
-        else:
-            yr_monthly_df = valid_exp_mo[valid_exp_mo["month_year"].dt.year == selected_exp_year].reset_index(drop=True)
-            curr_yr_all = expense_df[expense_df["month_year"].dt.year == selected_exp_year].copy()
+    exp_monthly_df = pd.merge(exp_mo, sal_mo, on="month_year", how="outer").fillna(0.0)
+    exp_monthly_df["Year"] = exp_monthly_df["month_year"].dt.year.astype("Int64")
+    exp_monthly_df = pd.merge(exp_monthly_df, er_df[["Year", "Expense_Ratio"]], on="Year", how="left").fillna(0.0)
+    exp_monthly_df = exp_monthly_df.sort_values("month_year", ascending=True).reset_index(drop=True)
 
-            prior_yr_df = valid_exp_mo[valid_exp_mo["month_year"].dt.year == (selected_exp_year - 1)]
-            prev_months_count = len(prior_yr_df)
-            prev_avg_monthly = prior_yr_df["Total_Expense"].mean() if prev_months_count > 0 else 0.0
-            comp_label = str(selected_exp_year - 1)
+    # All-time cumulative budget surplus / overspend (including this month)
+    exp_monthly_df["Budget_Limit"] = exp_monthly_df["Expense_Ratio"] * exp_monthly_df["salary"]
+    exp_monthly_df["Monthly_Diff"] = exp_monthly_df["Budget_Limit"] - exp_monthly_df["Total_Expense"]
+    exp_monthly_df["Cum_Overspend"] = exp_monthly_df["Monthly_Diff"].cumsum()
 
     num_cols = [
         "ending_total_assets",
@@ -325,29 +331,6 @@ def load_data():
     monthly_df["Target_Expense"] = monthly_df["salary"] * monthly_df["Expense_Ratio"]
 
     return monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df
-
-
-@st.cache_data(ttl=86400)
-def load_benchmarks():
-    result = {}
-    fred_map = {"^GSPC": "SP500", "^IXIC": "NASDAQCOM"}
-
-    for label, series_id in fred_map.items():
-        url = f"https://stlouisfed.org{series_id}"
-        try:
-            f_df = pd.read_csv(url)
-            date_col = f_df.columns[0]  # 'DATE' or 'observation_date'
-            f_df[date_col] = pd.to_datetime(f_df[date_col], errors="coerce")
-            f_df[series_id] = pd.to_numeric(f_df[series_id], errors="coerce")
-            f_df = f_df.dropna(subset=[date_col, series_id])
-            f_df["Month"] = f_df[date_col].dt.to_period("M").dt.to_timestamp()
-            # Take end-of-month closing value for each month
-            s = f_df.sort_values(date_col).groupby("Month")[series_id].last()
-            result[label] = s
-        except Exception:
-            result[label] = pd.Series(dtype=float)
-
-    return pd.DataFrame(result)
 
 
 monthly_df, cpf_breakdown_df, expense_df, exp_monthly_df, inv_summary_df, cpf_cum_df, brokers_df = load_data()
