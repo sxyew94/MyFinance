@@ -763,36 +763,74 @@ tiger_stock_df.rename(columns={'unrealized p&l': 'unrealized p&l', 'realized p&l
 ib_stock_df = trading_df[trading_df['AssetClass'] == 'STK']
 
 # --- Placeholder function to fetch live prices ---
-# Replace this function or logic with your actual API / data source (e.g., yfinance)
-def get_live_price(symbol):
-    # Simulated current prices for demonstration purposes
-    live_prices = {'KO': 65.50, 'LULU': 225.00, 'MSFT': 420.00, 'NVDA': 145.00}
-    return live_prices.get(symbol, 0.0)
 
-# --- Clean hidden formatting variables ---
+def get_live_prices_batch(symbols_with_currency):
+    if not symbols_with_currency:
+        return {}
+
+    yf_map = {}
+    for sym, curr in symbols_with_currency.items():
+        clean_sym = str(sym).strip().upper()
+        c = str(curr).strip().upper()
+        if c == "SGD" and not clean_sym.endswith(".SI"):
+            yf_ticker = f"{clean_sym}.SI"
+        elif c == "HKD" and not clean_sym.endswith(".HK"):
+            yf_ticker = f"{clean_sym.zfill(4)}.HK" if clean_sym.isdigit() else f"{clean_sym}.HK"
+        else:
+            yf_ticker = clean_sym
+        yf_map[sym] = yf_ticker
+
+    tickers = list(set(yf_map.values()))
+    prices_by_yf = {}
+
+    try:
+        data = yf.download(tickers, period="5d", interval="1d", progress=False, auto_adjust=False)
+        if not data.empty and "Close" in data:
+            close_df = data["Close"]
+            if isinstance(close_df, pd.Series):
+                valid = close_df.dropna()
+                if not valid.empty:
+                    prices_by_yf[tickers[0]] = float(valid.iloc[-1])
+            else:
+                for t in tickers:
+                    if t in close_df.columns:
+                        valid = close_df[t].dropna()
+                        if not valid.empty:
+                            prices_by_yf[t] = float(valid.iloc[-1])
+    except Exception as e:
+        print(f"yfinance fetch warning: {e}")
+
+    return {orig_sym: prices_by_yf.get(yf_t, 0.0) for orig_sym, yf_t in yf_map.items()}
+
+
+# 1. Clean column names & sort chronologically
 ib_stock_df.columns = ib_stock_df.columns.str.strip().str.replace(r'[^\w]', '', regex=True)
-ib_stock_df['DateTime'] = pd.to_datetime(ib_stock_df['DateTime'], format='%Y%m%d;%H%M%S')
+ib_stock_df['DateTime'] = pd.to_datetime(ib_stock_df['DateTime'], format='%Y%m%d;%H%M%S', errors='coerce')
 ib_stock_df = ib_stock_df.sort_values(by='DateTime').reset_index(drop=True)
 
-# 2. Process transactions row-by-row
+for col in ['Quantity', 'TradePrice', 'ClosePrice', 'FifoPnlRealized']:
+    if col in ib_stock_df.columns:
+        ib_stock_df[col] = pd.to_numeric(ib_stock_df[col], errors='coerce').fillna(0.0)
+
+# 2. Process transactions row-by-row to track open shares, avg cost & realized P&L
 portfolio = {}
 
-for index, row in ib_stock_df.iterrows():
-    symbol = row['Symbol']
-    qty = row['Quantity']
-    price = row['ClosePrice']
-
-    # Track the extra metadata columns here
-    currency = row['CurrencyPrimary']
-    asset_class = row['AssetClass']
+for _, row in ib_stock_df.iterrows():
+    symbol = str(row['Symbol']).strip().upper()
+    qty = float(row['Quantity'])
+    # Use TradePrice (actual execution price); fallback to ClosePrice if TradePrice is 0
+    price = float(row['TradePrice']) if row.get('TradePrice', 0.0) > 0 else float(row['ClosePrice'])
+    fifo_pnl = float(row.get('FifoPnlRealized', 0.0))
+    currency = str(row['CurrencyPrimary']).strip().upper()
+    asset_class = str(row['AssetClass']).strip().upper()
 
     if symbol not in portfolio:
         portfolio[symbol] = {
             'shares': 0.0,
             'avg_price': 0.0,
-            'realized_pnl': 0.0,         # Renamed to strictly track closed-out trade profits
+            'realized_pnl': 0.0,
             'markets': currency,
-            'security_type': asset_class
+            'security_type': asset_class,
         }
 
     state = portfolio[symbol]
@@ -804,45 +842,50 @@ for index, row in ib_stock_df.iterrows():
 
     elif qty < 0:  # SELL
         sell_qty = abs(qty)
-        # Realized P/L only builds up when selling shares
-        profit = (price - state['avg_price']) * sell_qty
+        # Use IBKR's exact FifoPnlRealized if present, otherwise compute from avg_price
+        profit = fifo_pnl if fifo_pnl != 0.0 else (price - state['avg_price']) * sell_qty
         state['realized_pnl'] += profit
         state['shares'] -= sell_qty
 
-        # Reset cost basis if position hits zero
-        if state['shares'] <= 0:
+        if state['shares'] <= 1e-6:
             state['shares'] = 0.0
             state['avg_price'] = 0.0
 
-# 3. GENERATE COLUMNS DYNAMICALLY WITH LIVE PRICE AND TRUE UNREALIZED P/L
+# 3. Fetch live prices for open positions (qty > 0)
+open_symbols = {
+    sym: metrics['markets']
+    for sym, metrics in portfolio.items()
+    if metrics['shares'] > 0
+}
+live_price_lookup = get_live_prices_batch(open_symbols)
+
 summary_rows = []
 for symbol, metrics in portfolio.items():
     qty = metrics['shares']
     avg_price = metrics['avg_price']
     realized_amt = metrics['realized_pnl']
 
-    # Initialize variables for live calculations
     live_price = 0.0
     unrealized_pnl = 0.0
 
-    # If we still hold shares, calculate true live unrealized P/L
     if qty > 0:
-        live_price = get_live_price(symbol)
-        unrealized_pnl = (live_price - avg_price) * qty
+        live_price = live_price_lookup.get(symbol, 0.0)
+        unrealized_pnl = (live_price - avg_price) * qty if live_price > 0 else 0.0
 
     summary_rows.append({
         'stock': symbol,
-        'order qty': qty,
+        'order qty': round(qty, 4),
         'average_price': round(avg_price, 2),
-        # UPDATED: All currency values below are now pure floats, no dollar signs
         'live_price': round(live_price, 2) if qty > 0 else 0.0,
         'realized p&l': round(realized_amt, 2),
         'unrealized p&l': round(unrealized_pnl, 2),
         'markets': metrics['markets'],
-        'security_type': metrics['security_type']
+        'security_type': metrics['security_type'],
     })
 
 ib_stock_summary_df = pd.DataFrame(summary_rows)
+ib_stock_summary_df
+
 ib_option_df = trading_df[trading_df['AssetClass'] == 'OPT']
 # extract the stock ticker from symbol
 ib_option_df["stock"] = np.where(
