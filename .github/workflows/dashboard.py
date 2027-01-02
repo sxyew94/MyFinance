@@ -358,7 +358,7 @@ def style_fig(fig, height=340):
 # ==========================================
 # Load Data & Exclude Current Month Globally
 # ==========================================
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=30)
 def load_data():
     monthly_df = pd.read_csv("data/processed/monthly_summary.csv")
     cpf_breakdown_df = pd.read_csv("data/processed/summary.csv")
